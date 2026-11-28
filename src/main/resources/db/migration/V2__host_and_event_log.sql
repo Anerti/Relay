@@ -28,3 +28,5 @@ CREATE TABLE IF NOT EXISTS relay_app.event_log (
     description VARCHAR(100),
     created_at  TIMESTAMPTZ  NOT NULL DEFAULT now()
     );
+
+CREATE INDEX IF NOT EXISTS event_log_host_id_created_at_idx ON relay_app.event_log (host_id, created_at);
