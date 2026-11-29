@@ -23,14 +23,14 @@ public class EventLogMapper {
                 eventLog.getCreatedAt());
     }
 
-    public EventLogDetails toDetails(JEventLog eventLog, HostDetails host) {
+    public EventLogDetails toDetails(EventLog eventLog, HostDetails host) {
         return new EventLogDetails(
-                eventLog.getId(),
+                eventLog.id(),
                 host,
-                eventLog.getUserAgent(),
-                eventLog.getSeverity(),
-                eventLog.getDescription(),
-                eventLog.getCreatedAt());
+                eventLog.userAgent(),
+                eventLog.severity(),
+                eventLog.description(),
+                eventLog.createdAt());
     }
 
     public PageResponse<EventLog> toPageResponse(Page<JEventLog> eventLogs, int page, int size) {

@@ -2,6 +2,7 @@ package com.techindna.relay.security;
 
 import com.techindna.relay.entity.enums.UserRole;
 import com.techindna.relay.exception.http.ForbiddenException;
+import java.util.Arrays;
 import java.util.Objects;
 import java.util.UUID;
 import org.springframework.security.core.Authentication;
@@ -17,7 +18,7 @@ public final class RBACRules {
                 .filter(Objects::nonNull)
                 .filter(authority -> authority.startsWith(ROLE_PREFIX))
                 .map(authority -> authority.substring(ROLE_PREFIX.length()))
-                .map(UserRole::valueOf)
+                .flatMap(role -> Arrays.stream(UserRole.values()).filter(value -> value.name().equals(role)))
                 .findFirst()
                 .orElseThrow(() -> new ForbiddenException("Insufficient privileges to access this resource"));
     }

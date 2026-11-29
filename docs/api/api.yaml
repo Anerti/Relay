@@ -1189,7 +1189,7 @@ paths:
         '403':
           description: >-
             A guest targeted another account, a superuser targeted another superuser,
-            the token carries no role, or the token is bound to a different IP than the request's
+            the token carries no role or an unknown one, or the token is bound to a different IP than the request's
           content:
             application/json:
               schema:
@@ -1203,7 +1203,7 @@ paths:
                     message: Cannot access this resource.
                     timestamp: 2026-07-20T15:00:00Z
                 noRole:
-                  summary: Token carries no role
+                  summary: Token carries no role or an unknown one
                   value:
                     status: 403
                     error: FORBIDDEN
@@ -2558,7 +2558,7 @@ paths:
         '403':
           description: >-
             A guest targeted another account, a superuser targeted another superuser,
-            the token carries no role, or the token is bound to a different IP than the request's
+            the token carries no role or an unknown one, or the token is bound to a different IP than the request's
           content:
             application/json:
               schema:
@@ -2572,7 +2572,7 @@ paths:
                     message: Cannot access this resource.
                     timestamp: 2026-07-20T15:00:00Z
                 noRole:
-                  summary: Token carries no role
+                  summary: Token carries no role or an unknown one
                   value:
                     status: 403
                     error: FORBIDDEN
@@ -2687,7 +2687,7 @@ paths:
         '403':
           description: >-
             A guest targeted another account, a superuser targeted another superuser,
-            the token carries no role, or the token is bound to a different IP than the request's
+            the token carries no role or an unknown one, or the token is bound to a different IP than the request's
           content:
             application/json:
               schema:
@@ -2701,7 +2701,7 @@ paths:
                     message: Cannot access this resource.
                     timestamp: 2026-07-20T15:00:00Z
                 noRole:
-                  summary: Token carries no role
+                  summary: Token carries no role or an unknown one
                   value:
                     status: 403
                     error: FORBIDDEN
@@ -2908,7 +2908,7 @@ paths:
         '403':
           description: >-
             A guest targeted another account, a superuser targeted another superuser,
-            the token carries no role, or the token is bound to a different IP than the request's
+            the token carries no role or an unknown one, or the token is bound to a different IP than the request's
           content:
             application/json:
               schema:
@@ -2922,7 +2922,7 @@ paths:
                     message: Cannot access this resource.
                     timestamp: 2026-07-20T15:00:00Z
                 noRole:
-                  summary: Token carries no role
+                  summary: Token carries no role or an unknown one
                   value:
                     status: 403
                     error: FORBIDDEN
@@ -3061,7 +3061,7 @@ paths:
         '403':
           description: >-
             A guest targeted another account, a superuser targeted another superuser,
-            the token carries no role, or the token is bound to a different IP than the request's
+            the token carries no role or an unknown one, or the token is bound to a different IP than the request's
           content:
             application/json:
               schema:
@@ -3075,7 +3075,7 @@ paths:
                     message: Cannot access this resource.
                     timestamp: 2026-07-20T15:00:00Z
                 noRole:
-                  summary: Token carries no role
+                  summary: Token carries no role or an unknown one
                   value:
                     status: 403
                     error: FORBIDDEN

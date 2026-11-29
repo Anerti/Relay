@@ -26,15 +26,15 @@ public class HostMapper {
                 host.getUpdatedAt());
     }
 
-    public HostDetails toDetails(JHost host, GeoIp geoIp) {
+    public HostDetails toDetails(Host host, GeoIp geoIp) {
         GeoIp location = geoIp == null ? NO_GEOIP : geoIp;
 
         return new HostDetails(
-                host.getId(),
-                host.getIpAddress().getHostAddress(),
-                host.getStatus(),
-                host.getLastSeenAt(),
-                host.getUpdatedAt(),
+                host.id(),
+                host.ipAddress(),
+                host.status(),
+                host.lastSeenAt(),
+                host.updatedAt(),
                 location.continent(),
                 location.countryCode(),
                 location.country(),

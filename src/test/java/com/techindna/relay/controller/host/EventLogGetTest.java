@@ -2,6 +2,8 @@ package com.techindna.relay.controller.host;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.nullValue;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doAnswer;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -19,10 +21,12 @@ import com.techindna.relay.repository.model.JEventLog;
 import com.techindna.relay.repository.model.JHost;
 import com.techindna.relay.repository.model.JUser;
 import com.techindna.relay.security.jwt.JwtTokenProvider;
+import com.techindna.relay.service.GeoIpService;
 import java.net.InetAddress;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicBoolean;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -30,9 +34,11 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -59,6 +65,9 @@ class EventLogGetTest extends TestcontainersConfig {
 
     @Autowired
     private JwtTokenProvider jwtTokenProvider;
+
+    @MockitoSpyBean
+    private GeoIpService geoIpService;
 
     @BeforeEach
     void clean() {
@@ -124,6 +133,25 @@ class EventLogGetTest extends TestcontainersConfig {
                 .andExpect(jsonPath("$.host.autonomousSystemNumber").value(nullValue()))
                 .andExpect(jsonPath("$.host.autonomousSystemOrganization").value(nullValue()));
 
+        assertReadEventOnCallerHost(user, event, 2);
+    }
+
+    @Test
+    void geoIpLookupRunsOutsideTheTransaction() throws Exception {
+        JUser user = createUser("jdoe", UserRole.GUEST);
+        JHost host = createHost(user, GEOIP_HOST_IP);
+        JEventLog event = createEvent(host, EventLogSeverity.INFO, "Event");
+        AtomicBoolean inTransaction = new AtomicBoolean(true);
+        doAnswer(invocation -> {
+            inTransaction.set(TransactionSynchronizationManager.isActualTransactionActive());
+            return invocation.callRealMethod();
+        }).when(geoIpService).lookup(anyString());
+
+        getLog(user, host, event.getId().toString(), user)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.host.city").value("Lisbon"));
+
+        assertThat(inTransaction).isFalse();
         assertReadEventOnCallerHost(user, event, 2);
     }
 
@@ -275,6 +303,20 @@ class EventLogGetTest extends TestcontainersConfig {
 
         perform(getRequest(user.getId().toString(), host.getId().toString(), event.getId().toString()),
                 jwtTokenProvider.generateToken(user.getId().toString(), null, CLIENT_IP))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.message").value("Insufficient privileges to access this resource"));
+
+        assertNothingRecorded(1);
+    }
+
+    @Test
+    void unknownRoleIsForbidden() throws Exception {
+        JUser user = createUser("jdoe", UserRole.GUEST);
+        JHost host = createHost(user, HOST_IP);
+        JEventLog event = createEvent(host, EventLogSeverity.INFO, "Event");
+
+        perform(getRequest(user.getId().toString(), host.getId().toString(), event.getId().toString()),
+                jwtTokenProvider.generateToken(user.getId().toString(), "guest", CLIENT_IP))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.message").value("Insufficient privileges to access this resource"));
 
