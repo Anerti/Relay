@@ -11,7 +11,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.techindna.relay.config.TestcontainersConfig;
 import com.techindna.relay.entity.enums.EventLogSeverity;
+import com.techindna.relay.entity.enums.HostStatus;
 import com.techindna.relay.entity.enums.UserRole;
+import com.techindna.relay.entity.enums.UserStatus;
 import com.techindna.relay.repository.EventLogRepository;
 import com.techindna.relay.repository.HostRepository;
 import com.techindna.relay.repository.UserRepository;
@@ -203,6 +205,65 @@ class EventLogListTest extends TestcontainersConfig {
         listLogs(user.getId().toString(), host.getId().toString(), "?order=sideways", user)
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data[*].id").value(contains(newer.getId().toString(), older.getId().toString())));
+    }
+
+    @Test
+    void upperCaseAscListsOldestFirst() throws Exception {
+        JUser user = createUser("jdoe", UserRole.GUEST);
+        JHost host = createHost(user, HOST_IP);
+        JEventLog older = createEvent(host, EventLogSeverity.INFO, "Older");
+        JEventLog newer = createEvent(host, EventLogSeverity.INFO, "Newer");
+
+        listLogs(user.getId().toString(), host.getId().toString(), "?order=ASC", user)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[*].id").value(contains(older.getId().toString(), newer.getId().toString())));
+    }
+
+    @Test
+    void lockedCallerCanListLogs() throws Exception {
+        JUser user = createUser("jdoe", UserRole.GUEST);
+        user.setStatus(UserStatus.LOCKED);
+        userRepository.saveAndFlush(user);
+        JHost host = createHost(user, HOST_IP);
+        JEventLog event = createEvent(host, EventLogSeverity.INFO, "Event");
+
+        listLogs(user.getId().toString(), host.getId().toString(), "", user)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[*].id").value(contains(event.getId().toString())));
+
+        assertReadEventOnCallerHost(user, 2);
+    }
+
+    @Test
+    void unverifiedCallerCanListLogs() throws Exception {
+        JUser user = createUser("jdoe", UserRole.GUEST);
+        user.setVerified(false);
+        userRepository.saveAndFlush(user);
+        JHost host = createHost(user, HOST_IP);
+        JEventLog event = createEvent(host, EventLogSeverity.INFO, "Event");
+
+        listLogs(user.getId().toString(), host.getId().toString(), "", user)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[*].id").value(contains(event.getId().toString())));
+
+        assertReadEventOnCallerHost(user, 2);
+    }
+
+    @Test
+    void bannedCallerHostCanListLogs() throws Exception {
+        JUser user = createUser("jdoe", UserRole.GUEST);
+        JHost callerHost = createHost(user, CLIENT_IP);
+        callerHost.setStatus(HostStatus.BANNED);
+        hostRepository.saveAndFlush(callerHost);
+        JHost host = createHost(user, HOST_IP);
+        JEventLog event = createEvent(host, EventLogSeverity.INFO, "Event");
+
+        listLogs(user.getId().toString(), host.getId().toString(), "", user)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[*].id").value(contains(event.getId().toString())));
+
+        assertReadEventOnCallerHost(user, 2);
+        assertThat(hostRepository.findById(callerHost.getId()).orElseThrow().getStatus()).isEqualTo(HostStatus.BANNED);
     }
 
     @Test
