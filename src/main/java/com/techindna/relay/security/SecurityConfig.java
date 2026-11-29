@@ -66,6 +66,8 @@ public class SecurityConfig {
                                         .authenticated()
                                         .requestMatchers(HttpMethod.GET, "/users/*/hosts/*/logs")
                                         .authenticated()
+                                        .requestMatchers(HttpMethod.GET, "/users/*/hosts/*/logs/*")
+                                        .authenticated()
                                         .requestMatchers(HttpMethod.GET, "/messages/users/*")
                                         .authenticated()
                                         .requestMatchers(HttpMethod.POST, "/messages/users/*")

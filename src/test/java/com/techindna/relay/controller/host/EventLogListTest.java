@@ -462,13 +462,15 @@ class EventLogListTest extends TestcontainersConfig {
     }
 
     @Test
-    void trailingSlashIsForbidden() throws Exception {
+    void trailingSlashIsNotFound() throws Exception {
         JUser user = createUser("jdoe", UserRole.GUEST);
         JHost host = createHost(user, HOST_IP);
 
         perform(getLogs(user.getId().toString(), host.getId().toString(), "/"), tokenFor(user))
-                .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.message").value("Insufficient privileges."));
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.message").value("Resource not found"));
+
+        assertNothingRecorded();
     }
 
     @Test
