@@ -3,6 +3,8 @@ package com.techindna.relay.service.mapper;
 import com.techindna.relay.dto.Meta;
 import com.techindna.relay.dto.PageResponse;
 import com.techindna.relay.entity.EventLog;
+import com.techindna.relay.entity.EventLogDetails;
+import com.techindna.relay.entity.HostDetails;
 import com.techindna.relay.repository.model.JEventLog;
 import java.util.List;
 import org.springframework.data.domain.Page;
@@ -19,6 +21,16 @@ public class EventLogMapper {
                 eventLog.getSeverity(),
                 eventLog.getDescription(),
                 eventLog.getCreatedAt());
+    }
+
+    public EventLogDetails toDetails(EventLog eventLog, HostDetails host) {
+        return new EventLogDetails(
+                eventLog.id(),
+                host,
+                eventLog.userAgent(),
+                eventLog.severity(),
+                eventLog.description(),
+                eventLog.createdAt());
     }
 
     public PageResponse<EventLog> toPageResponse(Page<JEventLog> eventLogs, int page, int size) {

@@ -2,6 +2,7 @@ package com.techindna.relay.controller;
 
 import com.techindna.relay.dto.PageResponse;
 import com.techindna.relay.entity.EventLog;
+import com.techindna.relay.entity.EventLogDetails;
 import com.techindna.relay.service.EventLogService;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.UUID;
@@ -31,5 +32,15 @@ public class EventLogController {
             Authentication authentication,
             HttpServletRequest request) {
         return eventLogService.listEventLogs(userId, hostId, order, page, size, authentication, request);
+    }
+
+    @GetMapping(value = "/{logId}", produces = MediaType.APPLICATION_JSON_VALUE)
+    public EventLogDetails getEventLog(
+            @PathVariable UUID userId,
+            @PathVariable UUID hostId,
+            @PathVariable UUID logId,
+            Authentication authentication,
+            HttpServletRequest request) {
+        return eventLogService.getEventLog(userId, hostId, logId, authentication, request);
     }
 }
