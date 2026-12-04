@@ -1,6 +1,7 @@
 package com.techindna.relay.service.auth;
 
 import com.techindna.relay.dto.MessageBody;
+import com.techindna.relay.dto.UnlockAccountInput;
 import com.techindna.relay.entity.enums.EventLogSeverity;
 import com.techindna.relay.entity.enums.UserStatus;
 import com.techindna.relay.exception.http.ForbiddenException;
@@ -29,8 +30,8 @@ public class UnlockAccountService {
     private final VerificationEmailService verificationEmailService;
 
     @Transactional(noRollbackFor = ForbiddenException.class)
-    public MessageBody requestUnlock(String email, HttpServletRequest request) {
-        String normalizedEmail = dataValidator.normalizeEmail(email);
+    public MessageBody requestUnlock(UnlockAccountInput input, HttpServletRequest request) {
+        String normalizedEmail = dataValidator.normalizeEmail(input.email());
         authValidator.validateUnlockAccount(normalizedEmail);
 
         JUser user = userRepository.findByEmail(normalizedEmail).orElse(null);

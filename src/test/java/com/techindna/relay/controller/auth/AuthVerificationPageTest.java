@@ -104,6 +104,19 @@ class AuthVerificationPageTest extends TestcontainersConfig {
     }
 
     @Test
+    void unlockLinkShowsUnlockConfirmationFormWithoutConsumingToken() throws Exception {
+        UUID userId = UUID.randomUUID();
+        String token = verificationTokenService.createForUser(userId, VerificationFlow.UNLOCK_ACCOUNT);
+
+        verificationPage(token)
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString(
+                        "<form method=\"post\" action=\"/auth/mfa/confirm/unlock/" + token + "\">")));
+
+        assertThat(redis.opsForValue().get(TOKEN_PREFIX + token)).isEqualTo("UNLOCK_ACCOUNT:" + userId);
+    }
+
+    @Test
     void malformedTokenValueFallsBackToRegisterForm() throws Exception {
         String token = UUID.randomUUID().toString();
         redis.opsForValue().set(TOKEN_PREFIX + token, "not-a-valid-value");

@@ -50,6 +50,8 @@ public class SecurityConfig {
                                         .permitAll()
                                         .requestMatchers(HttpMethod.POST, "/auth/mfa/confirm/login/*")
                                         .permitAll()
+                                        .requestMatchers(HttpMethod.POST, "/auth/mfa/confirm/unlock/*")
+                                        .permitAll()
                                         .dispatcherTypeMatchers(DispatcherType.ERROR)
                                         .permitAll()
                                         .requestMatchers(HttpMethod.POST, "/auth/change-password")

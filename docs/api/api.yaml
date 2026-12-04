@@ -272,7 +272,8 @@ paths:
         for the given flow. The token expires after 15 minutes. Complete the
         flow by opening the link and submitting the confirmation form to the
         endpoint for that flow: POST /auth/mfa/confirm/register/{token},
-        POST /auth/mfa/confirm/login/{token}, or
+        POST /auth/mfa/confirm/login/{token},
+        POST /auth/mfa/confirm/unlock/{token}, or
         POST /auth/mfa/confirm/change-email/{token}.
       tags: [Auth]
       parameters:
@@ -654,18 +655,15 @@ paths:
       description: >-
         Public recovery endpoint. Submit the email of a LOCKED account to receive an
         unlock link by email; open the link and submit its confirmation form to
-        complete the unlock. Returns
+        POST /auth/mfa/confirm/unlock/{token} to complete the unlock. Returns
         403 if the account is not found or not locked, and 422 if the email is invalid.
       tags: [Auth]
-      parameters:
-        - name: email
-          in: query
-          required: true
-          schema:
-            type: string
-            format: email
-            maxLength: 100
-          description: Email of the locked account to unlock
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UnlockAccountInput'
       security: []
       responses:
         '429':
@@ -750,7 +748,8 @@ paths:
       description: >-
         Displays a confirmation page without consuming the token or changing account state.
         The user must submit the form to the confirmation endpoint for the flow:
-        POST /auth/mfa/confirm/register/{token} or POST /auth/mfa/confirm/login/{token}.
+        POST /auth/mfa/confirm/register/{token}, POST /auth/mfa/confirm/login/{token} or
+        POST /auth/mfa/confirm/unlock/{token}.
         The page reads the token's flow from Redis to choose the form target; unknown,
         expired or malformed tokens, or a Redis failure, still get the page with the
         registration form target, and the confirmation endpoint answers 401.
@@ -930,6 +929,83 @@ paths:
                     error: FORBIDDEN
                     message: Host 203.0.113.42 is banned from accessing this account
                     timestamp: 2026-07-20T15:00:00Z
+
+  /auth/mfa/confirm/unlock/{token}:
+    post:
+      operationId: confirmUnlock
+      summary: Confirm account unlock
+      description: >-
+        Validates and consumes a one-time UUID unlock token from the path (sent by
+        POST /auth/unlock), records the caller's host (IP address) on the account, sets a
+        LOCKED account back to ACTIVE and logs an info event. The token expires after
+        15 minutes and is consumed even when the request fails, so it cannot be retried.
+        The user then signs in with POST /auth/login.
+      tags: [MFA]
+      parameters:
+        - name: token
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: UUID unlock verification token sent by email
+      security: []
+      responses:
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '200':
+          description: Account unlocked
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageBody'
+              example:
+                message: Account unlocked successfully
+        '401':
+          description: Invalid or expired verification token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+              example:
+                status: 401
+                error: UNAUTHORIZED
+                message: Invalid or expired token
+                timestamp: 2026-07-20T15:00:00Z
+        '403':
+          description: >-
+            The account is no longer locked, or the caller's host is banned from the account.
+            The account is left unchanged.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+              examples:
+                accountNotLocked:
+                  summary: Account not locked
+                  value:
+                    status: 403
+                    error: FORBIDDEN
+                    message: Account not locked
+                    timestamp: 2026-07-20T15:00:00Z
+                hostBanned:
+                  summary: Client's host is banned from this account
+                  value:
+                    status: 403
+                    error: FORBIDDEN
+                    message: Host 203.0.113.42 is banned from accessing this account
+                    timestamp: 2026-07-20T15:00:00Z
+        '406':
+          description: Accept header excludes application/json; the token is not consumed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+              example:
+                status: 406
+                error: NOT ACCEPTABLE
+                message: Not acceptable.
+                timestamp: 2026-07-20T15:00:00Z
 
   /auth/mfa/confirm/change-email/{token}:
     post:
@@ -3448,6 +3524,19 @@ components:
       example:
         newEmail: newemail@example.com
         password: s3cur3P@ss
+
+    # ── Unlock account input ──
+    UnlockAccountInput:
+      type: object
+      required: [email]
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 100
+          description: Email of the locked account to unlock
+      example:
+        email: lockeduser@example.com
 
     # ── Messages ──
     Message:

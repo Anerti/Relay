@@ -4,6 +4,7 @@ import com.techindna.relay.dto.ChangePasswordInput;
 import com.techindna.relay.dto.LoginInput;
 import com.techindna.relay.dto.MessageBody;
 import com.techindna.relay.dto.RegisterInput;
+import com.techindna.relay.dto.UnlockAccountInput;
 import com.techindna.relay.dto.VerifyRegistrationResponse;
 import com.techindna.relay.service.auth.ChangePasswordService;
 import com.techindna.relay.service.auth.LoginService;
@@ -23,7 +24,6 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.ModelAndView;
@@ -53,8 +53,8 @@ public class AuthController {
 
     @PostMapping(value = "/unlock", produces = MediaType.APPLICATION_JSON_VALUE)
     @ResponseStatus(HttpStatus.ACCEPTED)
-    public MessageBody unlock(@RequestParam(required = false) String email, HttpServletRequest request) {
-        return unlockAccountService.requestUnlock(email, request);
+    public MessageBody unlock(@RequestBody UnlockAccountInput input, HttpServletRequest request) {
+        return unlockAccountService.requestUnlock(input, request);
     }
 
     @PostMapping(
@@ -84,5 +84,10 @@ public class AuthController {
     @PostMapping(value = "/mfa/confirm/login/{token}", produces = MediaType.APPLICATION_JSON_VALUE)
     public VerifyRegistrationResponse confirmLogin(@PathVariable String token, HttpServletRequest request) {
         return verificationService.confirmLogin(token, request);
+    }
+
+    @PostMapping(value = "/mfa/confirm/unlock/{token}", produces = MediaType.APPLICATION_JSON_VALUE)
+    public MessageBody confirmUnlock(@PathVariable String token, HttpServletRequest request) {
+        return verificationService.confirmUnlock(token, request);
     }
 }

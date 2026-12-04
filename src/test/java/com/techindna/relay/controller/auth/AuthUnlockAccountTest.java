@@ -12,6 +12,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.techindna.relay.config.TestcontainersConfig;
+import com.techindna.relay.dto.UnlockAccountInput;
 import com.techindna.relay.entity.enums.EventLogSeverity;
 import com.techindna.relay.entity.enums.HostStatus;
 import com.techindna.relay.entity.enums.UserStatus;
@@ -39,6 +40,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.web.client.RestClient;
+import tools.jackson.databind.ObjectMapper;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -50,6 +52,8 @@ class AuthUnlockAccountTest extends TestcontainersConfig {
     private static final String UNKNOWN_GEOIP_IP = "198.51.100.7";
     private static final String USER_AGENT = "AuthUnlockAccountTest";
     private static final String ACCOUNT_NOT_LOCKED = "Account not locked";
+
+    private final ObjectMapper objectMapper = new ObjectMapper();
 
     @Autowired
     private MockMvc mockMvc;
@@ -269,10 +273,31 @@ class AuthUnlockAccountTest extends TestcontainersConfig {
         createUser(UserStatus.LOCKED);
 
         mockMvc.perform(post("/auth/unlock")
-                        .param("email", "jdoe@example.com")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\": \"jdoe@example.com\"}")
                         .accept(MediaType.TEXT_PLAIN))
                 .andExpect(status().isNotAcceptable())
                 .andExpect(jsonPath("$.message").value("Not acceptable."));
+
+        assertThat(redis.keys(TOKEN_PREFIX + "*")).isEmpty();
+        verify(emailService, never()).sendMail(any());
+    }
+
+    @Test
+    void missingBodyIsBadRequest() throws Exception {
+        mockMvc.perform(post("/auth/unlock").contentType(MediaType.APPLICATION_JSON))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Request body is missing or malformed."));
+
+        verify(emailService, never()).sendMail(any());
+    }
+
+    @Test
+    void queryParameterIsNotAccepted() throws Exception {
+        createUser(UserStatus.LOCKED);
+
+        mockMvc.perform(post("/auth/unlock").param("email", "jdoe@example.com"))
+                .andExpect(status().isBadRequest());
 
         assertThat(redis.keys(TOKEN_PREFIX + "*")).isEmpty();
         verify(emailService, never()).sendMail(any());
@@ -344,10 +369,9 @@ class AuthUnlockAccountTest extends TestcontainersConfig {
                     builder.setRemoteAddr(ipAddress);
                     return builder;
                 })
-                .header(HttpHeaders.USER_AGENT, USER_AGENT);
-        if (email != null) {
-            request.param("email", email);
-        }
+                .header(HttpHeaders.USER_AGENT, USER_AGENT)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(new UnlockAccountInput(email)));
         return mockMvc.perform(request);
     }
 
