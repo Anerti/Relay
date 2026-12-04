@@ -42,6 +42,8 @@ public class SecurityConfig {
                                         .permitAll()
                                         .requestMatchers("/auth/login")
                                         .permitAll()
+                                        .requestMatchers("/auth/unlock")
+                                        .permitAll()
                                         .requestMatchers(HttpMethod.GET, "/auth/verify/*")
                                         .permitAll()
                                         .requestMatchers(HttpMethod.POST, "/auth/mfa/confirm/register/*")

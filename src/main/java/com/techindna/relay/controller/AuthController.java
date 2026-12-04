@@ -8,6 +8,7 @@ import com.techindna.relay.dto.VerifyRegistrationResponse;
 import com.techindna.relay.service.auth.ChangePasswordService;
 import com.techindna.relay.service.auth.LoginService;
 import com.techindna.relay.service.auth.RegistrationService;
+import com.techindna.relay.service.auth.UnlockAccountService;
 import com.techindna.relay.service.auth.VerificationService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -22,6 +23,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.ModelAndView;
@@ -35,6 +37,7 @@ public class AuthController {
     private final LoginService loginService;
     private final VerificationService verificationService;
     private final ChangePasswordService changePasswordService;
+    private final UnlockAccountService unlockAccountService;
 
     @PostMapping(value = "/register", produces = MediaType.APPLICATION_JSON_VALUE)
     @ResponseStatus(HttpStatus.ACCEPTED)
@@ -46,6 +49,12 @@ public class AuthController {
     @ResponseStatus(HttpStatus.ACCEPTED)
     public MessageBody login(@RequestBody LoginInput input, HttpServletRequest request) {
         return loginService.login(input, request);
+    }
+
+    @PostMapping(value = "/unlock", produces = MediaType.APPLICATION_JSON_VALUE)
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    public MessageBody unlock(@RequestParam(required = false) String email, HttpServletRequest request) {
+        return unlockAccountService.requestUnlock(email, request);
     }
 
     @PostMapping(

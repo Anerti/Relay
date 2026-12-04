@@ -657,12 +657,15 @@ paths:
         complete the unlock. Returns
         403 if the account is not found or not locked, and 422 if the email is invalid.
       tags: [Auth]
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/UnlockAccountInput'
+      parameters:
+        - name: email
+          in: query
+          required: true
+          schema:
+            type: string
+            format: email
+            maxLength: 100
+          description: Email of the locked account to unlock
       security: []
       responses:
         '429':
@@ -3445,19 +3448,6 @@ components:
       example:
         newEmail: newemail@example.com
         password: s3cur3P@ss
-
-    # ── Unlock account input ──
-    UnlockAccountInput:
-      type: object
-      required: [email]
-      properties:
-        email:
-          type: string
-          format: email
-          maxLength: 100
-          description: Email of the locked account to unlock
-      example:
-        email: lockeduser@example.com
 
     # ── Messages ──
     Message:
