@@ -68,6 +68,12 @@ public class AuthValidator {
         dataValidator.checkNullData("password", input.password());
     }
 
+    public void validateUnlockAccount(String email) {
+        dataValidator.checkNullData("email", email);
+        dataValidator.checkStringLength("email", email, 100);
+        dataValidator.validateEmail(email);
+    }
+
     public void validateChangePassword(ChangePasswordInput input) {
         dataValidator.checkNullData("oldPassword", input.oldPassword());
         dataValidator.checkStringLength("oldPassword", input.oldPassword(), 255);

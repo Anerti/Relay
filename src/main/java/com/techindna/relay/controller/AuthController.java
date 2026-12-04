@@ -4,10 +4,12 @@ import com.techindna.relay.dto.ChangePasswordInput;
 import com.techindna.relay.dto.LoginInput;
 import com.techindna.relay.dto.MessageBody;
 import com.techindna.relay.dto.RegisterInput;
+import com.techindna.relay.dto.UnlockAccountInput;
 import com.techindna.relay.dto.VerifyRegistrationResponse;
 import com.techindna.relay.service.auth.ChangePasswordService;
 import com.techindna.relay.service.auth.LoginService;
 import com.techindna.relay.service.auth.RegistrationService;
+import com.techindna.relay.service.auth.UnlockAccountService;
 import com.techindna.relay.service.auth.VerificationService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -35,6 +37,7 @@ public class AuthController {
     private final LoginService loginService;
     private final VerificationService verificationService;
     private final ChangePasswordService changePasswordService;
+    private final UnlockAccountService unlockAccountService;
 
     @PostMapping(value = "/register", produces = MediaType.APPLICATION_JSON_VALUE)
     @ResponseStatus(HttpStatus.ACCEPTED)
@@ -46,6 +49,12 @@ public class AuthController {
     @ResponseStatus(HttpStatus.ACCEPTED)
     public MessageBody login(@RequestBody LoginInput input, HttpServletRequest request) {
         return loginService.login(input, request);
+    }
+
+    @PostMapping(value = "/unlock", produces = MediaType.APPLICATION_JSON_VALUE)
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    public MessageBody unlock(@RequestBody UnlockAccountInput input, HttpServletRequest request) {
+        return unlockAccountService.requestUnlock(input, request);
     }
 
     @PostMapping(
@@ -75,5 +84,10 @@ public class AuthController {
     @PostMapping(value = "/mfa/confirm/login/{token}", produces = MediaType.APPLICATION_JSON_VALUE)
     public VerifyRegistrationResponse confirmLogin(@PathVariable String token, HttpServletRequest request) {
         return verificationService.confirmLogin(token, request);
+    }
+
+    @PostMapping(value = "/mfa/confirm/unlock/{token}", produces = MediaType.APPLICATION_JSON_VALUE)
+    public MessageBody confirmUnlock(@PathVariable String token, HttpServletRequest request) {
+        return verificationService.confirmUnlock(token, request);
     }
 }

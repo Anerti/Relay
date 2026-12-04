@@ -1,8 +1,10 @@
 package com.techindna.relay.service.auth;
 
 import com.techindna.relay.config.ClientDataConfig;
+import com.techindna.relay.dto.MessageBody;
 import com.techindna.relay.dto.VerifyRegistrationResponse;
 import com.techindna.relay.entity.enums.EventLogSeverity;
+import com.techindna.relay.entity.enums.UserStatus;
 import com.techindna.relay.exception.http.ForbiddenException;
 import com.techindna.relay.exception.http.UnauthorizedException;
 import com.techindna.relay.repository.UserRepository;
@@ -32,6 +34,7 @@ public class VerificationService {
             "Account is locked. Please request account access restoration to continue.";
     private static final String ACCOUNT_NOT_VERIFIED_MESSAGE =
             "Verify your email address before signing in.";
+    private static final String ACCOUNT_NOT_LOCKED_MESSAGE = "Account not locked";
 
     private final VerificationTokenService verificationTokenService;
     private final UserRepository userRepository;
@@ -42,7 +45,11 @@ public class VerificationService {
 
     public String confirmationFlow(String token) {
         try {
-            return verificationTokenService.findFlow(token) == VerificationFlow.LOGIN ? "login" : "register";
+            return switch (verificationTokenService.findFlow(token)) {
+                case LOGIN -> "login";
+                case UNLOCK_ACCOUNT -> "unlock";
+                case null, default -> "register";
+            };
         } catch (DataAccessException e) {
             log.warn("Could not read the verification token flow, defaulting to registration", e);
             return "register";
@@ -96,5 +103,32 @@ public class VerificationService {
                 user.getId().toString(), user.getRole().name(), clientDataConfig.ipAddress(request));
 
         return new VerifyRegistrationResponse(jwt, userMapper.toDomain(user));
+    }
+
+    @Transactional(noRollbackFor = ForbiddenException.class)
+    public MessageBody confirmUnlock(String token, HttpServletRequest request) {
+        UUID userId = verificationTokenService.consume(token, VerificationFlow.UNLOCK_ACCOUNT);
+        if (userId == null) {
+            throw new UnauthorizedException(INVALID_TOKEN_MESSAGE);
+        }
+
+        JUser user = userRepository.findById(userId)
+                .orElseThrow(() -> new UnauthorizedException(INVALID_TOKEN_MESSAGE));
+
+        JHost host = hostEventService.recordHost(user, request);
+
+        hostEventService.rejectBannedHost(host, EventLogSeverity.MEDIUM, "[UNLOCK FAILED]: host banned", request);
+
+        if (user.getStatus() != UserStatus.LOCKED) {
+            hostEventService.logEvent(
+                    host, EventLogSeverity.MEDIUM, "[UNLOCK FAILED]: account not locked", request);
+            throw new ForbiddenException(ACCOUNT_NOT_LOCKED_MESSAGE);
+        }
+
+        user.setStatus(UserStatus.ACTIVE);
+        userRepository.saveAndFlush(user);
+        hostEventService.logEvent(host, EventLogSeverity.INFO, "[UNLOCK]: Account unlocked", request);
+
+        return new MessageBody("Account unlocked successfully");
     }
 }

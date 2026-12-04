@@ -47,6 +47,16 @@ public class VerificationEmailService {
                 request);
     }
 
+    public void sendUnlockAccountVerification(JUser user, HttpServletRequest request) {
+        sendVerification(
+                user,
+                Instant.now(),
+                VerificationFlow.UNLOCK_ACCOUNT,
+                EmailTemplate.UNLOCK_ACCOUNT_VERIFICATION,
+                "Unlock your account",
+                request);
+    }
+
     private void sendVerification(
             JUser user,
             Instant time,
