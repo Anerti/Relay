@@ -19,6 +19,8 @@ public class VerificationTokenService {
     private final StringRedisTemplate redisTemplate;
 
     public String createForUser(UUID userId, VerificationFlow flow) {
+        revokePendingToken(userId, flow);
+
         String token = UUID.randomUUID().toString();
         redisTemplate.opsForValue().set(
                 KEY_PREFIX + token, flow.name() + VALUE_SEPARATOR + userId, TOKEN_TTL);
@@ -31,17 +33,21 @@ public class VerificationTokenService {
         return token != null && Boolean.TRUE.equals(redisTemplate.hasKey(KEY_PREFIX + token));
     }
 
-    public void delete(String token) {
+    public void delete(UUID userId, VerificationFlow flow, String token) {
         redisTemplate.delete(KEY_PREFIX + token);
+        deletePendingKeyIfCurrent(userId, flow, token);
     }
 
     public UUID consume(String token, VerificationFlow flow) {
         String value = redisTemplate.opsForValue().getAndDelete(KEY_PREFIX + token);
         String prefix = flow.name() + VALUE_SEPARATOR;
+        if (value == null || !value.startsWith(prefix)) {
+            return null;
+        }
         try {
-            return value != null && value.startsWith(prefix)
-                    ? UUID.fromString(value.substring(prefix.length()))
-                    : null;
+            UUID userId = UUID.fromString(value.substring(prefix.length()));
+            deletePendingKeyIfCurrent(userId, flow, token);
+            return userId;
         } catch (IllegalArgumentException e) {
             return null;
         }
@@ -55,6 +61,20 @@ public class VerificationTokenService {
                     : null;
         } catch (IllegalArgumentException e) {
             return null;
+        }
+    }
+
+    private void revokePendingToken(UUID userId, VerificationFlow flow) {
+        String previous = redisTemplate.opsForValue().get(pendingKey(flow, userId));
+        if (previous != null) {
+            redisTemplate.delete(KEY_PREFIX + previous);
+        }
+    }
+
+    private void deletePendingKeyIfCurrent(UUID userId, VerificationFlow flow, String token) {
+        String key = pendingKey(flow, userId);
+        if (token.equals(redisTemplate.opsForValue().get(key))) {
+            redisTemplate.delete(key);
         }
     }
 

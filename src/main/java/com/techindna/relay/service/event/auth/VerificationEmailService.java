@@ -62,7 +62,8 @@ public class VerificationEmailService {
             case REGISTER -> sendRegistrationVerification(user, request);
             case LOGIN -> sendLoginVerification(user, request);
             case UNLOCK_ACCOUNT -> sendUnlockAccountVerification(user, request);
-            default -> throw new IllegalArgumentException("Unsupported verification flow: " + flow);
+            case CHANGE_EMAIL, CHANGE_PASSWORD ->
+                    throw new IllegalStateException("Unsupported verification flow: " + flow);
         }
     }
 
@@ -89,7 +90,7 @@ public class VerificationEmailService {
                     new EmailDetails(template, user.getEmail(), subject, model));
         } catch (RuntimeException e) {
             try {
-                verificationTokenService.delete(token);
+                verificationTokenService.delete(user.getId(), flow, token);
             } catch (RuntimeException deleteFailure) {
                 e.addSuppressed(deleteFailure);
             }

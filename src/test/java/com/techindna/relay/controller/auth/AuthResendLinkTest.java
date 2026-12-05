@@ -159,6 +159,7 @@ class AuthResendLinkTest extends TestcontainersConfig {
 
         String token = redis.opsForValue().get(PENDING_PREFIX + "LOGIN:" + user.getId());
         assertThat(token).isNotNull().isNotEqualTo(previousToken);
+        assertThat(redis.hasKey(TOKEN_PREFIX + previousToken)).isFalse();
         assertThat(redis.opsForValue().get(TOKEN_PREFIX + token))
                 .isEqualTo("LOGIN:" + user.getId());
 
@@ -197,6 +198,7 @@ class AuthResendLinkTest extends TestcontainersConfig {
                 .andExpect(jsonPath("$.message").value(NO_PENDING));
 
         assertThat(redis.keys(TOKEN_PREFIX + "*")).isEmpty();
+        assertThat(redis.keys(PENDING_PREFIX + "*")).isEmpty();
     }
 
     @Test
@@ -279,6 +281,38 @@ class AuthResendLinkTest extends TestcontainersConfig {
     }
 
     @Test
+    void typeIsTrimmedAndCaseInsensitive() throws Exception {
+        JUser user = createUser(true, UserStatus.ACTIVE);
+        login();
+
+        resend("jdoe@example.com", "  LoGiN  ")
+                .andExpect(status().isAccepted())
+                .andExpect(jsonPath("$.message").value(EMAIL_MESSAGE));
+
+        String token = redis.opsForValue().get(PENDING_PREFIX + "LOGIN:" + user.getId());
+        assertThat(token).isNotNull();
+        assertThat(redis.opsForValue().get(TOKEN_PREFIX + token))
+                .isEqualTo("LOGIN:" + user.getId());
+    }
+
+    @Test
+    void blankTypeDefaultsToRegistration() throws Exception {
+        JUser user = createUser(false, UserStatus.ACTIVE);
+
+        for (String type : new String[] {"", "   "}) {
+            resend("jdoe@example.com", type)
+                    .andExpect(status().isAccepted())
+                    .andExpect(jsonPath("$.message").value(EMAIL_MESSAGE));
+        }
+
+        String token = singleToken();
+        assertThat(redis.opsForValue().get(TOKEN_PREFIX + token))
+                .isEqualTo("REGISTER:" + user.getId());
+        assertThat(redis.opsForValue().get(PENDING_PREFIX + "REGISTER:" + user.getId()))
+                .isEqualTo(token);
+    }
+
+    @Test
     void missingEmailIsUnprocessable() throws Exception {
         assertUnprocessable(null, "email is required and cannot be blank");
     }
@@ -324,6 +358,16 @@ class AuthResendLinkTest extends TestcontainersConfig {
     }
 
     @Test
+    void trailingSlashIsDeniedBeforeMvc() throws Exception {
+        mockMvc.perform(clientRequest("/auth/resend-link/")
+                        .param("email", "jdoe@example.com"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.message").value("Authentication required."));
+
+        assertNothingRecorded();
+    }
+
+    @Test
     void failedEmailLeavesNoToken() throws Exception {
         JUser user = createUser(false, UserStatus.ACTIVE);
         doThrow(new MailSendException("SMTP unavailable")).when(emailService).sendMail(any());
@@ -332,6 +376,7 @@ class AuthResendLinkTest extends TestcontainersConfig {
                 .andExpect(status().isInternalServerError());
 
         assertThat(redis.keys(TOKEN_PREFIX + "*")).isEmpty();
+        assertThat(redis.keys(PENDING_PREFIX + "*")).isEmpty();
         assertThat(verificationTokenService.hasPending(user.getId(), VerificationFlow.REGISTER)).isFalse();
         assertNothingRecorded();
     }

@@ -78,10 +78,11 @@ public class AuthValidator {
 
     public VerificationFlow validateResendLink(String email, String type) {
         validateEmail(email);
-        if (type == null) {
+        String normalizedType = type == null ? "" : type.trim();
+        if (normalizedType.isEmpty()) {
             return VerificationFlow.REGISTER;
         }
-        return switch (type.toLowerCase(Locale.ROOT)) {
+        return switch (normalizedType.toLowerCase(Locale.ROOT)) {
             case "login" -> VerificationFlow.LOGIN;
             case "unlock-account" -> VerificationFlow.UNLOCK_ACCOUNT;
             case "change-email" -> VerificationFlow.CHANGE_EMAIL;
