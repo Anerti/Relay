@@ -269,12 +269,15 @@ paths:
       summary: Resend verification email
       description: >-
         Generates a new UUID verification token and sends a verification email
-        for the given flow. The token expires after 15 minutes. Complete the
-        flow by opening the link and submitting the confirmation form to the
-        endpoint for that flow: POST /auth/mfa/confirm/register/{token},
-        POST /auth/mfa/confirm/login/{token},
-        POST /auth/mfa/confirm/unlock/{token}, or
-        POST /auth/mfa/confirm/change-email/{token}.
+        for the given flow. The token expires after 15 minutes and replaces any
+        previously issued token for the same account and flow, so older links
+        stop working. Complete the flow by opening the link and submitting the
+        confirmation form to the endpoint for that flow:
+        POST /auth/mfa/confirm/register/{token},
+        POST /auth/mfa/confirm/login/{token}, or
+        POST /auth/mfa/confirm/unlock/{token}. The change-email and
+        change-password flows are part of the contract but are not implemented,
+        so they always answer 403.
       tags: [Auth]
       parameters:
         - name: email
@@ -292,8 +295,9 @@ paths:
             type: string
             enum: [login, unlock-account, change-email, change-password]
           description: >-
-            Which verification flow to resend. When omitted, defaults to
-            registration verification.
+            Which verification flow to resend. Values are trimmed and matched
+            case-insensitively. When omitted or blank, defaults to registration
+            verification.
       security: []
       responses:
         '429':
@@ -317,14 +321,6 @@ paths:
                   summary: Unlock-account link resent
                   value:
                     message: A verification link has been sent to your email to unlock your account
-                changeEmail:
-                  summary: Change-email confirmation resent
-                  value:
-                    message: A verification link has been sent to your new email address
-                changePassword:
-                  summary: Change-password notification resent
-                  value:
-                    message: A verification link has been sent to your email
         '422':
           description: Email format validation failure
           content:
@@ -337,7 +333,7 @@ paths:
                   value:
                     status: 422
                     error: UNPROCESSABLE CONTENT
-                    message: Email must be a valid email address
+                    message: Email <value> is not valid
                     timestamp: 2026-07-20T15:00:00Z
                 invalidFlow:
                   summary: Unknown flow value
@@ -347,7 +343,10 @@ paths:
                     message: Unknown flow value
                     timestamp: 2026-07-20T15:00:00Z
         '403':
-          description: No pending verification found for this email and flow
+          description: >-
+            No pending verification found for this email and flow. Unknown
+            emails, accounts with nothing pending, and the unimplemented
+            change-email and change-password flows all answer this.
           content:
             application/json:
               schema:
@@ -358,7 +357,7 @@ paths:
                 message: No pending verification found for this email
                 timestamp: 2026-07-20T15:00:00Z
         '500':
-          description: Failed to send verification email
+          description: Failed to send verification email or another unexpected server error
           content:
             application/json:
               schema:
@@ -366,7 +365,7 @@ paths:
               example:
                 status: 500
                 error: INTERNAL SERVER ERROR
-                message: Failed to send verification email
+                message: Something went wrong, please try again later
                 timestamp: 2026-07-20T15:00:00Z
 
   /auth/change-password:

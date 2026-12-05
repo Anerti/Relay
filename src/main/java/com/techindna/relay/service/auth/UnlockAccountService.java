@@ -32,7 +32,7 @@ public class UnlockAccountService {
     @Transactional(noRollbackFor = ForbiddenException.class)
     public MessageBody requestUnlock(UnlockAccountInput input, HttpServletRequest request) {
         String normalizedEmail = dataValidator.normalizeEmail(input.email());
-        authValidator.validateUnlockAccount(normalizedEmail);
+        authValidator.validateEmail(normalizedEmail);
 
         JUser user = userRepository.findByEmail(normalizedEmail).orElse(null);
         if (user == null) {

@@ -57,6 +57,16 @@ public class VerificationEmailService {
                 request);
     }
 
+    public void resendVerification(JUser user, VerificationFlow flow, HttpServletRequest request) {
+        switch (flow) {
+            case REGISTER -> sendRegistrationVerification(user, request);
+            case LOGIN -> sendLoginVerification(user, request);
+            case UNLOCK_ACCOUNT -> sendUnlockAccountVerification(user, request);
+            case CHANGE_EMAIL, CHANGE_PASSWORD ->
+                    throw new IllegalStateException("Unsupported verification flow: " + flow);
+        }
+    }
+
     private void sendVerification(
             JUser user,
             Instant time,
@@ -80,7 +90,7 @@ public class VerificationEmailService {
                     new EmailDetails(template, user.getEmail(), subject, model));
         } catch (RuntimeException e) {
             try {
-                verificationTokenService.delete(token);
+                verificationTokenService.delete(user.getId(), flow, token);
             } catch (RuntimeException deleteFailure) {
                 e.addSuppressed(deleteFailure);
             }
