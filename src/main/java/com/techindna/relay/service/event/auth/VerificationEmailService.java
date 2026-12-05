@@ -57,6 +57,15 @@ public class VerificationEmailService {
                 request);
     }
 
+    public void resendVerification(JUser user, VerificationFlow flow, HttpServletRequest request) {
+        switch (flow) {
+            case REGISTER -> sendRegistrationVerification(user, request);
+            case LOGIN -> sendLoginVerification(user, request);
+            case UNLOCK_ACCOUNT -> sendUnlockAccountVerification(user, request);
+            default -> throw new IllegalArgumentException("Unsupported verification flow: " + flow);
+        }
+    }
+
     private void sendVerification(
             JUser user,
             Instant time,

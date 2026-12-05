@@ -4,6 +4,8 @@ import com.techindna.relay.dto.ChangePasswordInput;
 import com.techindna.relay.dto.LoginInput;
 import com.techindna.relay.dto.RegisterInput;
 import com.techindna.relay.exception.http.UnprocessableContentException;
+import com.techindna.relay.service.enums.VerificationFlow;
+import java.util.Locale;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
@@ -68,10 +70,24 @@ public class AuthValidator {
         dataValidator.checkNullData("password", input.password());
     }
 
-    public void validateUnlockAccount(String email) {
+    public void validateEmail(String email) {
         dataValidator.checkNullData("email", email);
         dataValidator.checkStringLength("email", email, 100);
         dataValidator.validateEmail(email);
+    }
+
+    public VerificationFlow validateResendLink(String email, String type) {
+        validateEmail(email);
+        if (type == null) {
+            return VerificationFlow.REGISTER;
+        }
+        return switch (type.toLowerCase(Locale.ROOT)) {
+            case "login" -> VerificationFlow.LOGIN;
+            case "unlock-account" -> VerificationFlow.UNLOCK_ACCOUNT;
+            case "change-email" -> VerificationFlow.CHANGE_EMAIL;
+            case "change-password" -> VerificationFlow.CHANGE_PASSWORD;
+            default -> throw new UnprocessableContentException("Unknown flow value");
+        };
     }
 
     public void validateChangePassword(ChangePasswordInput input) {

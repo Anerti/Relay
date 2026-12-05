@@ -13,14 +13,22 @@ public class VerificationTokenService {
 
     private static final Duration TOKEN_TTL = Duration.ofMinutes(15);
     private static final String KEY_PREFIX = "auth:verification:";
+    private static final String PENDING_PREFIX = "auth:pending:";
     private static final String VALUE_SEPARATOR = ":";
 
     private final StringRedisTemplate redisTemplate;
 
     public String createForUser(UUID userId, VerificationFlow flow) {
         String token = UUID.randomUUID().toString();
-        redisTemplate.opsForValue().set(KEY_PREFIX + token, flow.name() + VALUE_SEPARATOR + userId, TOKEN_TTL);
+        redisTemplate.opsForValue().set(
+                KEY_PREFIX + token, flow.name() + VALUE_SEPARATOR + userId, TOKEN_TTL);
+        redisTemplate.opsForValue().set(pendingKey(flow, userId), token, TOKEN_TTL);
         return token;
+    }
+
+    public boolean hasPending(UUID userId, VerificationFlow flow) {
+        String token = redisTemplate.opsForValue().get(pendingKey(flow, userId));
+        return token != null && Boolean.TRUE.equals(redisTemplate.hasKey(KEY_PREFIX + token));
     }
 
     public void delete(String token) {
@@ -48,5 +56,9 @@ public class VerificationTokenService {
         } catch (IllegalArgumentException e) {
             return null;
         }
+    }
+
+    private String pendingKey(VerificationFlow flow, UUID userId) {
+        return PENDING_PREFIX + flow.name() + VALUE_SEPARATOR + userId;
     }
 }

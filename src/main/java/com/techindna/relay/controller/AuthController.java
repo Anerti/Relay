@@ -9,6 +9,7 @@ import com.techindna.relay.dto.VerifyRegistrationResponse;
 import com.techindna.relay.service.auth.ChangePasswordService;
 import com.techindna.relay.service.auth.LoginService;
 import com.techindna.relay.service.auth.RegistrationService;
+import com.techindna.relay.service.auth.ResendVerificationService;
 import com.techindna.relay.service.auth.UnlockAccountService;
 import com.techindna.relay.service.auth.VerificationService;
 import jakarta.servlet.http.HttpServletRequest;
@@ -24,6 +25,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.ModelAndView;
@@ -38,6 +40,7 @@ public class AuthController {
     private final VerificationService verificationService;
     private final ChangePasswordService changePasswordService;
     private final UnlockAccountService unlockAccountService;
+    private final ResendVerificationService resendVerificationService;
 
     @PostMapping(value = "/register", produces = MediaType.APPLICATION_JSON_VALUE)
     @ResponseStatus(HttpStatus.ACCEPTED)
@@ -55,6 +58,15 @@ public class AuthController {
     @ResponseStatus(HttpStatus.ACCEPTED)
     public MessageBody unlock(@RequestBody UnlockAccountInput input, HttpServletRequest request) {
         return unlockAccountService.requestUnlock(input, request);
+    }
+
+    @PostMapping(value = "/resend-link", produces = MediaType.APPLICATION_JSON_VALUE)
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    public MessageBody resendLink(
+            @RequestParam(required = false) String email,
+            @RequestParam(required = false) String type,
+            HttpServletRequest request) {
+        return resendVerificationService.resendLink(email, type, request);
     }
 
     @PostMapping(
