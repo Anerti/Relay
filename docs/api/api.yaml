@@ -274,10 +274,12 @@ paths:
         stop working. Complete the flow by opening the link and submitting the
         confirmation form to the endpoint for that flow:
         POST /auth/mfa/confirm/register/{token},
-        POST /auth/mfa/confirm/login/{token}, or
-        POST /auth/mfa/confirm/unlock/{token}. The change-email and
-        change-password flows are part of the contract but are not implemented,
-        so they always answer 403.
+        POST /auth/mfa/confirm/login/{token},
+        POST /auth/mfa/confirm/unlock/{token}, or
+        POST /auth/mfa/confirm/change-email/{token}. A change-email link is pending
+        after POST /auth/change-email and is sent again to the requested new
+        address, not to the email given here. The change-password flow is part of
+        the contract but is not implemented, so it always answers 403.
       tags: [Auth]
       parameters:
         - name: email
@@ -321,6 +323,10 @@ paths:
                   summary: Unlock-account link resent
                   value:
                     message: A verification link has been sent to your email to unlock your account
+                changeEmail:
+                  summary: Change-email link resent to the new address
+                  value:
+                    message: A verification link has been sent to your new email address
         '422':
           description: Email format validation failure
           content:
@@ -346,7 +352,7 @@ paths:
           description: >-
             No pending verification found for this email and flow. Unknown
             emails, accounts with nothing pending, and the unimplemented
-            change-email and change-password flows all answer this.
+            change-password flow all answer this.
           content:
             application/json:
               schema:
@@ -570,7 +576,21 @@ paths:
     post:
       operationId: changeEmail
       summary: Request an email change
-      description: Validates the caller's current credentials (username or email + password), generates a         UUID verification token stored in Redis, and sends a confirmation link by email to the new address. The token expires after 15 minutes. Opening the link displays a confirmation page; submit its form to POST /auth/mfa/confirm/change-email/{token} to complete the email change. The old email remains in use until the new address is verified. This endpoint requires authentication.
+      description: >-
+        The caller is identified by the bearer token and confirms the request with its current
+        password. newEmail is trimmed and lower-cased, then validated (422, nothing recorded).
+        The caller's host (IP address) is recorded on the account; a wrong password is 401 and a
+        locked or unverified account or a banned host is 403, each logging a MEDIUM
+        "[EMAIL]: Operation failed due to <reason>" event. INACTIVE accounts may change their
+        email. The current address (422) and an address used by another account (409) are
+        rejected without recording anything. Otherwise it logs an INFO "[EMAIL]: Change requested"
+        event, stores a UUID verification token in Redis bound to the new address (15 minutes;
+        any earlier change-email link of the account stops working) and emails the link to the
+        new address with the client IP, its GeoIP details and the user agent. The send is
+        synchronous, so a mail failure returns 500 and leaves no token. Opening the link displays
+        a confirmation page; submit its form to POST /auth/mfa/confirm/change-email/{token} to
+        complete the change. The old email remains in use until then. Any role, or none, may
+        change its own email. This endpoint requires authentication.
       tags: [Auth]
       security:
         - bearerAuth: []
@@ -584,48 +604,93 @@ paths:
         '429':
           $ref: '#/components/responses/TooManyRequests'
         '202':
-          description: Credentials validated, verification link sent to the new email
+          description: Password checked, verification link sent to the new email address
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/MessageBody'
               example:
                 message: A verification link has been sent to your new email address
+        '400':
+          description: Request body is missing or malformed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+              example:
+                status: 400
+                error: BAD REQUEST
+                message: Request body is missing or malformed.
+                timestamp: 2026-07-20T15:00:00Z
         '401':
-          description: Missing or invalid authentication token or wrong credentials
+          description: >-
+            Missing or invalid authentication token, wrong password, or the token's account no
+            longer exists
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorBody'
-              example:
-                status: 401
-                error: UNAUTHORIZED
-                message: Invalid credentials
-                timestamp: 2026-07-20T15:00:00Z
-        '422':
-          description: Validation failure
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorBody'
-              example:
-                status: 422
-                error: UNPROCESSABLE CONTENT
-                message: New email must be a valid email address
-                timestamp: 2026-07-20T15:00:00Z
+              examples:
+                missingToken:
+                  summary: Missing or invalid authentication token
+                  value:
+                    status: 401
+                    error: UNAUTHORIZED
+                    message: Authentication required.
+                    timestamp: 2026-07-20T15:00:00Z
+                wrongCredentials:
+                  summary: Wrong password, or the account no longer exists
+                  value:
+                    status: 401
+                    error: UNAUTHORIZED
+                    message: Invalid credentials
+                    timestamp: 2026-07-20T15:00:00Z
         '403':
-          description: Account not verified or business rule violation
+          description: >-
+            The account is locked or unverified, the caller's IP is banned for this account, or the
+            token is bound to a different IP than the request's
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+              examples:
+                accountLocked:
+                  value:
+                    status: 403
+                    error: FORBIDDEN
+                    message: This account is locked and cannot change its email address.
+                    timestamp: 2026-07-20T15:00:00Z
+                accountNotVerified:
+                  value:
+                    status: 403
+                    error: FORBIDDEN
+                    message: Account has not been verified
+                    timestamp: 2026-07-20T15:00:00Z
+                hostBanned:
+                  value:
+                    status: 403
+                    error: FORBIDDEN
+                    message: Host 203.0.113.7 is banned from accessing this account
+                    timestamp: 2026-07-20T15:00:00Z
+                ipMismatch:
+                  value:
+                    status: 403
+                    error: FORBIDDEN
+                    message: Cannot access this resource from the current IP address.
+                    timestamp: 2026-07-20T15:00:00Z
+        '406':
+          description: Accept header excludes application/json; nothing is sent or recorded
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorBody'
               example:
-                status: 403
-                error: FORBIDDEN
-                message: Account has not been verified
+                status: 406
+                error: NOT ACCEPTABLE
+                message: Not acceptable.
                 timestamp: 2026-07-20T15:00:00Z
         '409':
-          description: The new email is already in use by another account
+          description: The new email is already used by another account; nothing is recorded
           content:
             application/json:
               schema:
@@ -633,10 +698,70 @@ paths:
               example:
                 status: 409
                 error: CONFLICT
-                message: This email address is already in use
+                message: Cannot use this email
                 timestamp: 2026-07-20T15:00:00Z
+        '415':
+          description: Content-Type is not application/json
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+              example:
+                status: 415
+                error: UNSUPPORTED MEDIA TYPE
+                message: Unsupported content type.
+                timestamp: 2026-07-20T15:00:00Z
+        '422':
+          description: Validation failure; nothing is recorded
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+              examples:
+                newEmailBlank:
+                  summary: newEmail missing or blank
+                  value:
+                    status: 422
+                    error: UNPROCESSABLE CONTENT
+                    message: newEmail is required and cannot be blank
+                    timestamp: 2026-07-20T15:00:00Z
+                newEmailTooLong:
+                  summary: newEmail exceeds 100 characters
+                  value:
+                    status: 422
+                    error: UNPROCESSABLE CONTENT
+                    message: newEmail must not exceed 100 characters
+                    timestamp: 2026-07-20T15:00:00Z
+                newEmailInvalid:
+                  summary: newEmail format invalid
+                  value:
+                    status: 422
+                    error: UNPROCESSABLE CONTENT
+                    message: Email <value> is not valid
+                    timestamp: 2026-07-20T15:00:00Z
+                passwordBlank:
+                  summary: password missing or blank
+                  value:
+                    status: 422
+                    error: UNPROCESSABLE CONTENT
+                    message: password is required and cannot be blank
+                    timestamp: 2026-07-20T15:00:00Z
+                passwordTooLong:
+                  summary: password exceeds 255 characters
+                  value:
+                    status: 422
+                    error: UNPROCESSABLE CONTENT
+                    message: password must not exceed 255 characters
+                    timestamp: 2026-07-20T15:00:00Z
+                sameEmail:
+                  summary: newEmail is the account's current email
+                  value:
+                    status: 422
+                    error: UNPROCESSABLE CONTENT
+                    message: New email must differ from the current email
+                    timestamp: 2026-07-20T15:00:00Z
         '500':
-          description: Failed to send verification email
+          description: Failed to send the verification email; no token is kept and nothing is recorded
           content:
             application/json:
               schema:
@@ -644,7 +769,7 @@ paths:
               example:
                 status: 500
                 error: INTERNAL SERVER ERROR
-                message: Failed to send verification email
+                message: Something went wrong, please try again later
                 timestamp: 2026-07-20T15:00:00Z
 
   /auth/unlock:
@@ -747,8 +872,8 @@ paths:
       description: >-
         Displays a confirmation page without consuming the token or changing account state.
         The user must submit the form to the confirmation endpoint for the flow:
-        POST /auth/mfa/confirm/register/{token}, POST /auth/mfa/confirm/login/{token} or
-        POST /auth/mfa/confirm/unlock/{token}.
+        POST /auth/mfa/confirm/register/{token}, POST /auth/mfa/confirm/login/{token},
+        POST /auth/mfa/confirm/unlock/{token} or POST /auth/mfa/confirm/change-email/{token}.
         The page reads the token's flow from Redis to choose the form target; unknown,
         expired or malformed tokens, or a Redis failure, still get the page with the
         registration form target, and the confirmation endpoint answers 401.
@@ -1011,9 +1136,15 @@ paths:
       operationId: confirmEmailChange
       summary: Confirm email change
       description: >-
-        Validates and consumes a one-time UUID change-email token from the path and
-        switches the account's address to the new email. The token expires after
-        15 minutes.
+        Validates and consumes a one-time UUID change-email token from the path (sent to the new
+        address by POST /auth/change-email or POST /auth/resend-link?type=change-email). The token
+        expires after 15 minutes and is consumed even when the request fails, so it cannot be
+        retried. It records the caller's host (IP address) on the account; a locked account or a
+        banned host is 403 and logs a MEDIUM "[EMAIL]: Operation failed due to <reason>" event.
+        Otherwise it switches the account to the new address (it stays verified), logs an INFO
+        "[EMAIL]: Email address changed" event and emails a notification to the old address with
+        the new address, the client IP, its GeoIP details, the user agent and the time. The send
+        is synchronous, so a mail failure returns 500 and rolls the change back.
       tags: [MFA]
       parameters:
         - name: token
@@ -1036,7 +1167,7 @@ paths:
               example:
                 message: Email address changed successfully
         '401':
-          description: Invalid or expired verification token
+          description: Invalid, expired, superseded or already used token, or the account no longer exists
           content:
             application/json:
               schema:
@@ -1046,8 +1177,38 @@ paths:
                 error: UNAUTHORIZED
                 message: Invalid or expired token
                 timestamp: 2026-07-20T15:00:00Z
+        '403':
+          description: The account is locked or the caller's host is banned; the email is unchanged
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+              examples:
+                accountLocked:
+                  value:
+                    status: 403
+                    error: FORBIDDEN
+                    message: This account is locked and cannot change its email address.
+                    timestamp: 2026-07-20T15:00:00Z
+                hostBanned:
+                  value:
+                    status: 403
+                    error: FORBIDDEN
+                    message: Host 203.0.113.42 is banned from accessing this account
+                    timestamp: 2026-07-20T15:00:00Z
+        '406':
+          description: Accept header excludes application/json; the token is not consumed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+              example:
+                status: 406
+                error: NOT ACCEPTABLE
+                message: Not acceptable.
+                timestamp: 2026-07-20T15:00:00Z
         '409':
-          description: The new email is already in use by another account
+          description: Another account took the new email since the request; nothing is recorded
           content:
             application/json:
               schema:
@@ -1056,6 +1217,17 @@ paths:
                 status: 409
                 error: CONFLICT
                 message: This email address is already in use
+                timestamp: 2026-07-20T15:00:00Z
+        '500':
+          description: Failed to send the notification to the old address; the email is unchanged
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+              example:
+                status: 500
+                error: INTERNAL SERVER ERROR
+                message: Failed to send email-change notification email
                 timestamp: 2026-07-20T15:00:00Z
 
   # ──────────────── Users CRUD ────────────────
@@ -3515,11 +3687,14 @@ components:
           type: string
           format: email
           maxLength: 100
-          description: The new email address to switch to
+          description: >-
+            The new email address to switch to; trimmed and lower-cased before checks and storage;
+            must differ from the current email and not be used by another account
         password:
           type: string
+          maxLength: 255
           writeOnly: true
-          description: Current password for authentication
+          description: Current password for authentication; length counts Unicode characters
       example:
         newEmail: newemail@example.com
         password: s3cur3P@ss

@@ -30,6 +30,7 @@ public class VerificationEmailService {
     public void sendRegistrationVerification(JUser user, HttpServletRequest request) {
         sendVerification(
                 user,
+                user.getEmail(),
                 user.getCreatedAt(),
                 VerificationFlow.REGISTER,
                 EmailTemplate.REGISTRATION_VERIFICATION,
@@ -40,6 +41,7 @@ public class VerificationEmailService {
     public void sendLoginVerification(JUser user, HttpServletRequest request) {
         sendVerification(
                 user,
+                user.getEmail(),
                 Instant.now(),
                 VerificationFlow.LOGIN,
                 EmailTemplate.LOGIN_VERIFICATION,
@@ -50,10 +52,22 @@ public class VerificationEmailService {
     public void sendUnlockAccountVerification(JUser user, HttpServletRequest request) {
         sendVerification(
                 user,
+                user.getEmail(),
                 Instant.now(),
                 VerificationFlow.UNLOCK_ACCOUNT,
                 EmailTemplate.UNLOCK_ACCOUNT_VERIFICATION,
                 "Unlock your account",
+                request);
+    }
+
+    public void sendChangeEmailVerification(JUser user, String newEmail, HttpServletRequest request) {
+        sendVerification(
+                user,
+                newEmail,
+                Instant.now(),
+                VerificationFlow.CHANGE_EMAIL,
+                EmailTemplate.CHANGE_EMAIL_VERIFICATION,
+                "Confirm your new email address",
                 request);
     }
 
@@ -62,32 +76,37 @@ public class VerificationEmailService {
             case REGISTER -> sendRegistrationVerification(user, request);
             case LOGIN -> sendLoginVerification(user, request);
             case UNLOCK_ACCOUNT -> sendUnlockAccountVerification(user, request);
-            case CHANGE_EMAIL, CHANGE_PASSWORD ->
+            case CHANGE_EMAIL -> sendChangeEmailVerification(
+                    user, verificationTokenService.findPendingEmail(user.getId()), request);
+            case CHANGE_PASSWORD ->
                     throw new IllegalStateException("Unsupported verification flow: " + flow);
         }
     }
 
     private void sendVerification(
             JUser user,
+            String recipient,
             Instant time,
             VerificationFlow flow,
             EmailTemplate template,
             String subject,
             HttpServletRequest request) {
         ClientDetails client = clientDetailsService.clientDetails(request);
-        String token = verificationTokenService.createForUser(user.getId(), flow);
+        String token = flow == VerificationFlow.CHANGE_EMAIL
+                ? verificationTokenService.createForEmailChange(user.getId(), recipient)
+                : verificationTokenService.createForUser(user.getId(), flow);
         VerificationEmail model = new VerificationEmail(
                 user.getFirstName(),
                 user.getLastName(),
                 user.getUsername(),
-                user.getEmail(),
+                recipient,
                 DateTimeFormatter.ISO_INSTANT.format(time.truncatedTo(ChronoUnit.SECONDS)),
                 baseUrl.replaceAll("/+$", "") + "/auth/verify/" + token,
                 client);
 
         try {
             emailService.sendMail(
-                    new EmailDetails(template, user.getEmail(), subject, model));
+                    new EmailDetails(template, recipient, subject, model));
         } catch (RuntimeException e) {
             try {
                 verificationTokenService.delete(user.getId(), flow, token);

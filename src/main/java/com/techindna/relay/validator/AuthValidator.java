@@ -1,5 +1,6 @@
 package com.techindna.relay.validator;
 
+import com.techindna.relay.dto.ChangeEmailInput;
 import com.techindna.relay.dto.ChangePasswordInput;
 import com.techindna.relay.dto.LoginInput;
 import com.techindna.relay.dto.RegisterInput;
@@ -89,6 +90,17 @@ public class AuthValidator {
             case "change-password" -> VerificationFlow.CHANGE_PASSWORD;
             default -> throw new UnprocessableContentException("Unknown flow value");
         };
+    }
+
+    public String validateChangeEmail(ChangeEmailInput input) {
+        String newEmail = dataValidator.normalizeEmail(input.newEmail());
+        dataValidator.checkNullData("newEmail", newEmail);
+        dataValidator.checkStringLength("newEmail", newEmail, 100);
+        dataValidator.validateEmail(newEmail);
+
+        dataValidator.checkNullData("password", input.password());
+        dataValidator.checkStringLength("password", input.password(), 255);
+        return newEmail;
     }
 
     public void validateChangePassword(ChangePasswordInput input) {

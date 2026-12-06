@@ -49,6 +49,7 @@ class AuthResendLinkTest extends TestcontainersConfig {
 
     private static final String TOKEN_PREFIX = "auth:verification:";
     private static final String PENDING_PREFIX = "auth:pending:";
+    private static final String NEW_EMAIL_PREFIX = "auth:new-email:";
     private static final String PASSWORD = "StrongPassword1!";
     private static final String CLIENT_IP = "203.0.113.42";
     private static final String USER_AGENT = "AuthResendLinkTest";
@@ -92,6 +93,7 @@ class AuthResendLinkTest extends TestcontainersConfig {
         userRepository.deleteAll();
         redis.delete(redis.keys(TOKEN_PREFIX + "*"));
         redis.delete(redis.keys(PENDING_PREFIX + "*"));
+        redis.delete(redis.keys(NEW_EMAIL_PREFIX + "*"));
     }
 
     @Test
@@ -238,12 +240,42 @@ class AuthResendLinkTest extends TestcontainersConfig {
     }
 
     @Test
-    void changeEmailAndChangePasswordHaveNoPendingVerification() throws Exception {
+    void resendsChangeEmailLinkToPendingNewAddress() throws Exception {
+        JUser user = createUser(true, UserStatus.ACTIVE);
+        String previousToken = verificationTokenService.createForEmailChange(user.getId(), "jdoe.new@example.com");
+
+        resend("jdoe@example.com", "change-email")
+                .andExpect(status().isAccepted())
+                .andExpect(jsonPath("$.message").value("A verification link has been sent to your new email address"));
+
+        String token = singleToken();
+        assertThat(token).isNotEqualTo(previousToken);
+        assertThat(redis.hasKey(NEW_EMAIL_PREFIX + previousToken)).isFalse();
+        assertThat(redis.opsForValue().get(TOKEN_PREFIX + token)).isEqualTo("CHANGE_EMAIL:" + user.getId());
+        assertThat(redis.opsForValue().get(NEW_EMAIL_PREFIX + token)).isEqualTo("jdoe.new@example.com");
+
+        assertThat(latestEmail()).contains(
+                "\"Address\":\"jdoe.new@example.com\"",
+                "Confirm your new email address",
+                "http://localhost:8080/auth/verify/" + token);
+        assertSingleEvent(EventLogSeverity.INFO, "[RESEND]: Verification link requested");
+    }
+
+    @Test
+    void doesNotResendChangeEmailLinkWithoutPendingChange() throws Exception {
         createUser(true, UserStatus.ACTIVE);
 
         resend("jdoe@example.com", "change-email")
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.message").value(NO_PENDING));
+
+        assertNoVerificationSent();
+        assertSingleEvent(EventLogSeverity.MEDIUM, "[RESEND FAILED]: no pending verification");
+    }
+
+    @Test
+    void changePasswordHasNoPendingVerification() throws Exception {
+        createUser(true, UserStatus.ACTIVE);
 
         resend("jdoe@example.com", "change-password")
                 .andExpect(status().isForbidden())
@@ -251,12 +283,7 @@ class AuthResendLinkTest extends TestcontainersConfig {
 
         assertNoVerificationSent();
         assertThat(hostRepository.count()).isOne();
-        assertThat(eventLogRepository.findAll())
-                .extracting(JEventLog::getDescription)
-                .containsOnly("[RESEND FAILED]: no pending verification");
-        assertThat(eventLogRepository.findAll())
-                .extracting(JEventLog::getSeverity)
-                .containsOnly(EventLogSeverity.MEDIUM);
+        assertSingleEvent(EventLogSeverity.MEDIUM, "[RESEND FAILED]: no pending verification");
     }
 
     @Test

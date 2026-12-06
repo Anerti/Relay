@@ -1,11 +1,13 @@
 package com.techindna.relay.controller;
 
+import com.techindna.relay.dto.ChangeEmailInput;
 import com.techindna.relay.dto.ChangePasswordInput;
 import com.techindna.relay.dto.LoginInput;
 import com.techindna.relay.dto.MessageBody;
 import com.techindna.relay.dto.RegisterInput;
 import com.techindna.relay.dto.UnlockAccountInput;
 import com.techindna.relay.dto.VerifyRegistrationResponse;
+import com.techindna.relay.service.auth.ChangeEmailService;
 import com.techindna.relay.service.auth.ChangePasswordService;
 import com.techindna.relay.service.auth.LoginService;
 import com.techindna.relay.service.auth.RegistrationService;
@@ -39,6 +41,7 @@ public class AuthController {
     private final LoginService loginService;
     private final VerificationService verificationService;
     private final ChangePasswordService changePasswordService;
+    private final ChangeEmailService changeEmailService;
     private final UnlockAccountService unlockAccountService;
     private final ResendVerificationService resendVerificationService;
 
@@ -78,6 +81,16 @@ public class AuthController {
         return changePasswordService.changePassword(input, authentication, request);
     }
 
+    @PostMapping(
+            value = "/change-email",
+            consumes = MediaType.APPLICATION_JSON_VALUE,
+            produces = MediaType.APPLICATION_JSON_VALUE)
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    public MessageBody changeEmail(
+            @RequestBody ChangeEmailInput input, Authentication authentication, HttpServletRequest request) {
+        return changeEmailService.changeEmail(input, authentication, request);
+    }
+
     @GetMapping("/verify/{token}")
     public ModelAndView showVerificationConfirmation(@PathVariable String token, HttpServletResponse response) {
         response.setHeader(HttpHeaders.CACHE_CONTROL, "no-store");
@@ -101,5 +114,10 @@ public class AuthController {
     @PostMapping(value = "/mfa/confirm/unlock/{token}", produces = MediaType.APPLICATION_JSON_VALUE)
     public MessageBody confirmUnlock(@PathVariable String token, HttpServletRequest request) {
         return verificationService.confirmUnlock(token, request);
+    }
+
+    @PostMapping(value = "/mfa/confirm/change-email/{token}", produces = MediaType.APPLICATION_JSON_VALUE)
+    public MessageBody confirmEmailChange(@PathVariable String token, HttpServletRequest request) {
+        return verificationService.confirmEmailChange(token, request);
     }
 }

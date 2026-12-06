@@ -5,7 +5,9 @@ public enum EmailTemplate {
     LOGIN_VERIFICATION("mail/login-verification"),
     UNLOCK_ACCOUNT_VERIFICATION("mail/unlock-account-verification"),
     ACCOUNT_DELETION_NOTIFICATION("mail/account-deletion-notification"),
-    PASSWORD_CHANGE_NOTIFICATION("mail/password-change-notification");
+    PASSWORD_CHANGE_NOTIFICATION("mail/password-change-notification"),
+    CHANGE_EMAIL_VERIFICATION("mail/change-email-verification"),
+    EMAIL_CHANGE_NOTIFICATION("mail/email-change-notification");
 
     private final String view;
 
