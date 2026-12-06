@@ -53,11 +53,32 @@ public abstract class TestcontainersConfig {
 
     private static final HttpServer GEOIP = geoIpServer();
 
+    private static final String AI_RESPONSE = """
+            {
+              "id": "chatcmpl-1",
+              "object": "chat.completion",
+              "model": "test-model",
+              "choices": [
+                {
+                  "index": 0,
+                  "message": {
+                    "role": "assistant",
+                    "content": "Start with Alfama and the castle on day one, Belém on day two, and Sintra on day three."
+                  },
+                  "finish_reason": "stop"
+                }
+              ]
+            }
+            """;
+
+    private static final HttpServer AI = aiServer();
+
     static {
         POSTGRES.start();
         REDIS.start();
         MAILPIT.start();
         GEOIP.start();
+        AI.start();
     }
 
     private static HttpServer geoIpServer() {
@@ -77,6 +98,22 @@ public abstract class TestcontainersConfig {
         }
     }
 
+    private static HttpServer aiServer() {
+        try {
+            HttpServer server = HttpServer.create(new InetSocketAddress("localhost", 0), 0);
+            server.createContext("/v1/chat/completions", exchange -> {
+                byte[] body = AI_RESPONSE.getBytes(StandardCharsets.UTF_8);
+                exchange.getResponseHeaders().set("Content-Type", "application/json");
+                exchange.sendResponseHeaders(200, body.length);
+                exchange.getResponseBody().write(body);
+                exchange.close();
+            });
+            return server;
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
     @DynamicPropertySource
     static void configureTestContainers(DynamicPropertyRegistry registry) {
         registry.add("app.jwt.secret", () -> TEST_JWT_SECRET);
@@ -84,6 +121,7 @@ public abstract class TestcontainersConfig {
         registry.add("spring.datasource.username", POSTGRES::getUsername);
         registry.add("spring.datasource.password", POSTGRES::getPassword);
         registry.add("app.geoip.url", () -> "http://localhost:" + GEOIP.getAddress().getPort());
+        registry.add("spring.ai.openai.base-url", () -> "http://localhost:" + AI.getAddress().getPort() + "/v1");
         registry.add(
                 "spring.data.redis.url",
                 () -> "redis://" + REDIS.getHost() + ":" + REDIS.getMappedPort(6379));
