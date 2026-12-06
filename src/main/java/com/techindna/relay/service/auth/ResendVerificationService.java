@@ -26,6 +26,8 @@ public class ResendVerificationService {
     private static final String EMAIL_MESSAGE = "A verification link has been sent to your email";
     private static final String UNLOCK_MESSAGE =
             "A verification link has been sent to your email to unlock your account";
+    private static final String NEW_EMAIL_MESSAGE =
+            "A verification link has been sent to your new email address";
 
     private final AuthValidator authValidator;
     private final DataValidator dataValidator;
@@ -58,7 +60,8 @@ public class ResendVerificationService {
         verificationEmailService.resendVerification(user, flow, request);
         return new MessageBody(switch (flow) {
             case UNLOCK_ACCOUNT -> UNLOCK_MESSAGE;
-            case REGISTER, LOGIN, CHANGE_EMAIL, CHANGE_PASSWORD -> EMAIL_MESSAGE;
+            case CHANGE_EMAIL -> NEW_EMAIL_MESSAGE;
+            case REGISTER, LOGIN, CHANGE_PASSWORD -> EMAIL_MESSAGE;
         });
     }
 
@@ -67,7 +70,8 @@ public class ResendVerificationService {
             case REGISTER -> !Boolean.TRUE.equals(user.getVerified());
             case LOGIN -> verificationTokenService.hasPending(user.getId(), flow);
             case UNLOCK_ACCOUNT -> user.getStatus() == UserStatus.LOCKED;
-            case CHANGE_EMAIL, CHANGE_PASSWORD -> false;
+            case CHANGE_EMAIL -> verificationTokenService.findPendingEmail(user.getId()) != null;
+            case CHANGE_PASSWORD -> false;
         };
     }
 }

@@ -117,6 +117,20 @@ class AuthVerificationPageTest extends TestcontainersConfig {
     }
 
     @Test
+    void changeEmailLinkShowsChangeEmailConfirmationFormWithoutConsumingToken() throws Exception {
+        UUID userId = UUID.randomUUID();
+        String token = verificationTokenService.createForEmailChange(userId, "jdoe.new@example.com");
+
+        verificationPage(token)
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString(
+                        "<form method=\"post\" action=\"/auth/mfa/confirm/change-email/" + token + "\">")));
+
+        assertThat(redis.opsForValue().get(TOKEN_PREFIX + token)).isEqualTo("CHANGE_EMAIL:" + userId);
+        assertThat(redis.opsForValue().get("auth:new-email:" + token)).isEqualTo("jdoe.new@example.com");
+    }
+
+    @Test
     void malformedTokenValueFallsBackToRegisterForm() throws Exception {
         String token = UUID.randomUUID().toString();
         redis.opsForValue().set(TOKEN_PREFIX + token, "not-a-valid-value");
