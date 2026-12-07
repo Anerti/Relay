@@ -2333,17 +2333,27 @@ paths:
       operationId: createConversation
       summary: Start an AI conversation
       description: >-
-        Starts a conversation owned by the caller with its first agent message (issuer
-        human). An LLM generates the AI's reply (issuer agent) and a title for the
-        conversation from that message. The conversation and both agent messages are
-        saved, and only the AI's reply is returned; its conversationId identifies the
-        new conversation. While answering, the AI can call the tools of POST /mcp as the
-        caller, with the caller's permissions: read the caller's profile, messages, hosts
-        and event logs, and send or delete messages, change the profile, and ban or
-        authorize hosts. Each call is recorded like the matching request, and the AI stops
-        after 10 tool calls. If the LLM fails, or hits that limit, nothing is saved in the
-        conversation, so the request can be retried as is, but the effects of the tool
-        calls already made are kept. This endpoint requires authentication.
+        Starts a conversation owned by the caller with its first conversation message (issuer
+        human). An LLM generates the AI's reply (issuer agent) and the conversation's
+        title from that message; the title is cut to 100 characters. The conversation and
+        both conversation messages are saved, and only the AI's reply is returned; its
+        conversationId identifies the new conversation. The content is stored as sent
+        (not trimmed), and its length is counted in Unicode characters. While answering,
+        the AI can call the tools of POST /mcp as the caller, with the caller's
+        permissions: read the caller's profile, messages, hosts and event logs, and send
+        or delete messages, change the profile, and ban or authorize hosts. Each call is
+        recorded like the matching request, and the AI stops after 10 tool calls. If the
+        LLM fails, or hits that limit, nothing is saved in the conversation, so the
+        request can be retried as is, but the effects of the tool calls already made are
+        kept. The body is validated before the caller is looked up, and starting a
+        conversation records the caller's host and an INFO
+        "[CONVERSATION]: Conversation {conversationId} started" event. Returns 404 when
+        the caller's own account no longer exists. A locked caller account, an unverified
+        account, or a caller IP banned for this account is 403 and records the host plus a
+        MEDIUM "[CONVERSATION]: Operation failed due to locked account",
+        "[CONVERSATION]: Operation failed due to unverified account" or
+        "[CONVERSATION]: Operation failed due to banned host" event; inactive accounts can
+        still start conversations. This endpoint requires authentication.
       tags: [Conversations]
       security:
         - bearerAuth: []
@@ -2352,7 +2362,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/AgentMessageInput'
+              $ref: '#/components/schemas/ConversationMessageInput'
       responses:
         '429':
           $ref: '#/components/responses/TooManyRequests'
@@ -2361,7 +2371,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/AgentMessage'
+                $ref: '#/components/schemas/ConversationMessage'
               example:
                 id: a7b8c9d0-e1f2-3456-0123-567890123456
                 conversationId: e5f6a7b8-c9d0-1234-ef01-345678901234
@@ -2370,9 +2380,91 @@ paths:
                 createdAt: 2026-07-20T15:00:03Z
                 updatedAt: null
         '400':
-          $ref: '#/components/responses/BadRequest'
+          description: The body is missing or malformed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+              example:
+                status: 400
+                error: BAD REQUEST
+                message: Request body is missing or malformed.
+                timestamp: 2026-07-20T15:00:00Z
         '401':
-          $ref: '#/components/responses/Unauthorized'
+          description: Missing or invalid authentication token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+              example:
+                status: 401
+                error: UNAUTHORIZED
+                message: Authentication required.
+                timestamp: 2026-07-20T15:00:00Z
+        '403':
+          description: The token is bound to a different IP than the request's, the caller's account is locked or unverified, or the caller's IP is banned for this account
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+              examples:
+                ipMismatch:
+                  value:
+                    status: 403
+                    error: FORBIDDEN
+                    message: Cannot access this resource from the current IP address.
+                    timestamp: 2026-07-20T15:00:00Z
+                accountLocked:
+                  value:
+                    status: 403
+                    error: FORBIDDEN
+                    message: This account is locked and cannot start conversations.
+                    timestamp: 2026-07-20T15:00:00Z
+                accountUnverified:
+                  value:
+                    status: 403
+                    error: FORBIDDEN
+                    message: Account has not been verified
+                    timestamp: 2026-07-20T15:00:00Z
+                hostBanned:
+                  value:
+                    status: 403
+                    error: FORBIDDEN
+                    message: Host 203.0.113.7 is banned from accessing this account
+                    timestamp: 2026-07-20T15:00:00Z
+        '404':
+          description: The caller's own account no longer exists
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+              example:
+                status: 404
+                error: NOT FOUND
+                message: User not found
+                timestamp: 2026-07-20T15:00:00Z
+        '406':
+          description: Accept header excludes application/json; nothing is saved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+              example:
+                status: 406
+                error: NOT ACCEPTABLE
+                message: Not acceptable.
+                timestamp: 2026-07-20T15:00:00Z
+        '415':
+          description: Content-Type is not application/json
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+              example:
+                status: 415
+                error: UNSUPPORTED MEDIA TYPE
+                message: Unsupported content type.
+                timestamp: 2026-07-20T15:00:00Z
         '422':
           description: Validation failure
           content:
@@ -2395,7 +2487,10 @@ paths:
                     message: content must not exceed 4000 characters
                     timestamp: 2026-07-20T15:00:00Z
         '500':
-          description: The LLM failed to generate a reply or title, or another unexpected server error
+          description: >-
+            The LLM failed to generate the reply or the title, or another unexpected
+            server error. The caller's host has already been recorded, but no event and
+            nothing of the conversation is saved.
           content:
             application/json:
               schema:
@@ -2418,7 +2513,7 @@ paths:
       operationId: listConversationMessages
       summary: List all messages of a conversation
       description: >-
-        Returns the non-deleted agent messages (human prompts and AI replies) of a
+        Returns the non-deleted conversation messages (human prompts and AI replies) of a
         conversation the caller owns in chronological order (oldest first). Returns 404
         when the conversation does not exist or belongs to another user. This endpoint
         requires authentication.
@@ -2429,7 +2524,7 @@ paths:
         '429':
           $ref: '#/components/responses/TooManyRequests'
         '200':
-          description: Agent messages, oldest first
+          description: Conversation messages, oldest first
           content:
             application/json:
               schema:
@@ -2439,7 +2534,7 @@ paths:
                   data:
                     type: array
                     items:
-                      $ref: '#/components/schemas/AgentMessage'
+                      $ref: '#/components/schemas/ConversationMessage'
               example:
                 data:
                   - id: f6a7b8c9-d0e1-2345-f012-456789012345
@@ -2465,7 +2560,7 @@ paths:
       description: >-
         Saves the caller's prompt (issuer human) in a conversation the caller owns,
         generates the AI's reply (issuer agent) with an LLM using the conversation's
-        non-deleted agent messages as context, saves it and returns only the reply. The
+        non-deleted conversation messages as context, saves it and returns only the reply. The
         AI can call the tools of POST /mcp as the caller, like in POST /conversations.
         If the LLM fails, or hits the tool call limit, nothing is saved in the
         conversation, so the request can be retried as is, but the effects of the tool
@@ -2479,7 +2574,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/AgentMessageInput'
+              $ref: '#/components/schemas/ConversationMessageInput'
       responses:
         '429':
           $ref: '#/components/responses/TooManyRequests'
@@ -2488,7 +2583,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/AgentMessage'
+                $ref: '#/components/schemas/ConversationMessage'
               example:
                 id: b8c9d0e1-f2a3-4567-1234-678901234567
                 conversationId: e5f6a7b8-c9d0-1234-ef01-345678901234
@@ -2608,7 +2703,7 @@ paths:
         '404':
           $ref: '#/components/responses/ConversationNotFound'
 
-  /conversations/{conversationId}/agent-messages/{agentMessageId}:
+  /conversations/{conversationId}/messages/{messageId}:
     parameters:
       - name: conversationId
         in: path
@@ -2616,20 +2711,20 @@ paths:
         schema:
           type: string
           format: uuid
-      - name: agentMessageId
+      - name: messageId
         in: path
         required: true
         schema:
           type: string
           format: uuid
     patch:
-      operationId: editAgentMessage
+      operationId: editConversationMessage
       summary: Edit a prompt in a conversation
       description: >-
-        Replaces the content of a human-issued agent message in a conversation the
+        Replaces the content of a human-issued conversation message in a conversation the
         caller owns and sets updatedAt. AI replies are not regenerated. Returns 404 when
-        the conversation or agent message does not exist, the conversation belongs to
-        another user, or the agent message has been deleted. This endpoint requires
+        the conversation or conversation message does not exist, the conversation belongs to
+        another user, or the conversation message has been deleted. This endpoint requires
         authentication.
       tags: [Conversations]
       security:
@@ -2639,22 +2734,22 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/AgentMessageInput'
+              $ref: '#/components/schemas/ConversationMessageInput'
       responses:
         '429':
           $ref: '#/components/responses/TooManyRequests'
         '200':
-          description: Agent message edited
+          description: Conversation message edited
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/AgentMessage'
+                $ref: '#/components/schemas/ConversationMessage'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '404':
-          $ref: '#/components/responses/AgentMessageNotFound'
+          $ref: '#/components/responses/ConversationMessageNotFound'
         '422':
           description: Validation failure
           content:
@@ -2677,7 +2772,7 @@ paths:
                     message: content must not exceed 4000 characters
                     timestamp: 2026-07-20T15:00:00Z
                 aiReply:
-                  summary: The agent message is an AI reply (issuer agent)
+                  summary: The conversation message is an AI reply (issuer agent)
                   value:
                     status: 422
                     error: UNPROCESSABLE CONTENT
@@ -2685,11 +2780,11 @@ paths:
                     timestamp: 2026-07-20T15:00:00Z
 
     delete:
-      operationId: deleteAgentMessage
+      operationId: deleteConversationMessage
       summary: Delete a message from a conversation
       description: >-
-        Soft-deletes an agent message (human prompt or AI reply) in a conversation the
-        caller owns: the row is kept with deletedAt set, and the agent message is no
+        Soft-deletes an conversation message (human prompt or AI reply) in a conversation the
+        caller owns: the row is kept with deletedAt set, and the conversation message is no
         longer returned or sent to the LLM as context. Returns 404 under the same
         conditions as PATCH. This endpoint requires authentication.
       tags: [Conversations]
@@ -2699,11 +2794,11 @@ paths:
         '429':
           $ref: '#/components/responses/TooManyRequests'
         '204':
-          description: Agent message deleted
+          description: Conversation message deleted
         '401':
           $ref: '#/components/responses/Unauthorized'
         '404':
-          $ref: '#/components/responses/AgentMessageNotFound'
+          $ref: '#/components/responses/ConversationMessageNotFound'
 
   # ──────────────── Hosts ────────────────
   /users/{userId}/hosts:
@@ -3527,8 +3622,8 @@ components:
             message: Conversation not found
             timestamp: 2026-07-20T15:00:00Z
 
-    AgentMessageNotFound:
-      description: Conversation or agent message not found, conversation owned by another user, or agent message deleted
+    ConversationMessageNotFound:
+      description: Conversation or conversation message not found, conversation owned by another user, or conversation message deleted
       content:
         application/json:
           schema:
@@ -3536,7 +3631,7 @@ components:
           example:
             status: 404
             error: NOT FOUND
-            message: Agent message not found
+            message: Conversation message not found
             timestamp: 2026-07-20T15:00:00Z
 
     TooManyRequests:
@@ -3934,7 +4029,7 @@ components:
         title:
           type: string
           maxLength: 100
-          description: Chosen by the AI from the first agent message; can be changed with PATCH /conversations/{conversationId}. LLM-generated plain text, so render it as text, never as HTML.
+          description: Chosen by the AI from the first conversation message; can be changed with PATCH /conversations/{conversationId}. LLM-generated plain text, so render it as text, never as HTML.
         createdAt:
           type: string
           format: date-time
@@ -3961,7 +4056,7 @@ components:
       example:
         title: Trip planning
 
-    AgentMessage:
+    ConversationMessage:
       type: object
       required: [id, conversationId, issuer, content, createdAt, updatedAt]
       properties:
@@ -3995,7 +4090,7 @@ components:
         createdAt: 2026-07-20T15:00:00Z
         updatedAt: null
 
-    AgentMessageInput:
+    ConversationMessageInput:
       type: object
       required: [content]
       properties:

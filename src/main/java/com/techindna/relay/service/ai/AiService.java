@@ -42,9 +42,8 @@ public class AiService {
     @Value("${app.ai.history-size}")
     private int historySize;
 
-    public void generateTitle(String prompt) {
-        String title = ask(TITLE_PROMPT, List.of(new UserMessage(prompt)));
-        truncated(title, MAX_TITLE_LENGTH);
+    public String generateTitle(String prompt) {
+        return truncated(ask(TITLE_PROMPT, List.of(new UserMessage(prompt))), MAX_TITLE_LENGTH);
     }
 
     public String generateReply(List<Turn> history) {

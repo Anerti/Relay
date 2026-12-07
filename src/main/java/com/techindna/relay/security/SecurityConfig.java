@@ -84,6 +84,8 @@ public class SecurityConfig {
                                         .authenticated()
                                         .requestMatchers(HttpMethod.DELETE, "/messages/*")
                                         .authenticated()
+                                        .requestMatchers(HttpMethod.POST, "/conversations")
+                                        .authenticated()
                                         .requestMatchers("/mcp")
                                         .authenticated()
                                         .anyRequest()
