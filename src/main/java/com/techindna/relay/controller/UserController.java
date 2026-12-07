@@ -33,8 +33,9 @@ public class UserController {
             @RequestParam(defaultValue = "asc") String order,
             @RequestParam(defaultValue = "guest") String role,
             @RequestParam(defaultValue = "1") int page,
-            @RequestParam(defaultValue = "20") int size) {
-        return userService.listUsers(search, order, role, page, size);
+            @RequestParam(defaultValue = "20") int size,
+            Authentication authentication) {
+        return userService.listUsers(search, order, role, page, size, authentication);
     }
 
     @GetMapping("/{userId}")

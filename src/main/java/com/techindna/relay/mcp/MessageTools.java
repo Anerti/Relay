@@ -1,0 +1,54 @@
+package com.techindna.relay.mcp;
+
+import static com.techindna.relay.mcp.ToolSupport.OLDEST_FIRST;
+import static com.techindna.relay.mcp.ToolSupport.PAGE;
+import static com.techindna.relay.mcp.ToolSupport.SIZE;
+import static com.techindna.relay.mcp.ToolSupport.call;
+import static com.techindna.relay.mcp.ToolSupport.caller;
+import static com.techindna.relay.mcp.ToolSupport.pageOf;
+import static com.techindna.relay.mcp.ToolSupport.request;
+import static com.techindna.relay.mcp.ToolSupport.sizeOf;
+import static com.techindna.relay.mcp.ToolSupport.uuidOf;
+
+import com.techindna.relay.dto.PageResponse;
+import com.techindna.relay.dto.SendMessageInput;
+import com.techindna.relay.entity.Message;
+import com.techindna.relay.service.MessageService;
+import lombok.RequiredArgsConstructor;
+import org.springframework.ai.tool.annotation.Tool;
+import org.springframework.ai.tool.annotation.ToolParam;
+import org.springframework.stereotype.Component;
+
+@Component
+@RequiredArgsConstructor
+public class MessageTools {
+
+    private final MessageService messageService;
+
+    @Tool(description = "List the direct messages exchanged between the caller and another user.")
+    public PageResponse<Message> listMessages(
+            @ToolParam(description = "Id of the other user in the conversation, not the caller") String userId,
+            @ToolParam(required = false, description = OLDEST_FIRST) String order,
+            @ToolParam(required = false, description = PAGE) Integer page,
+            @ToolParam(required = false, description = SIZE) Integer size) {
+        return call(() -> messageService.listMessages(
+                uuidOf("userId", userId), order, pageOf(page), sizeOf(size), caller(), request()));
+    }
+
+    @Tool(description = "Send a direct message from the caller to another user.")
+    public Message sendMessage(
+            @ToolParam(description = "Id of the user who receives the message") String userId,
+            @ToolParam(description = "Text of the message, at most 4000 characters") String content) {
+        return call(() -> messageService.sendMessage(
+                uuidOf("userId", userId), new SendMessageInput(content), caller(), request()));
+    }
+
+    @Tool(description = "Delete a direct message the caller sent.")
+    public String deleteMessage(
+            @ToolParam(description = "Id of the message the caller sent, from listMessages") String messageId) {
+        return call(() -> {
+            messageService.deleteMessage(uuidOf("messageId", messageId), caller(), request());
+            return "Message deleted";
+        });
+    }
+}
