@@ -4,7 +4,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.nullValue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doCallRealMethod;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -32,8 +35,13 @@ import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.ai.chat.messages.AssistantMessage;
+import org.springframework.ai.chat.metadata.ChatGenerationMetadata;
 import org.springframework.ai.chat.model.ChatModel;
+import org.springframework.ai.chat.model.ChatResponse;
+import org.springframework.ai.chat.model.Generation;
 import org.springframework.ai.chat.prompt.Prompt;
+import org.springframework.ai.model.tool.ToolCallLimitExceededException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -44,7 +52,9 @@ import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import tools.jackson.core.json.JsonWriteFeature;
 import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -55,6 +65,10 @@ class ConversationCreateTest extends TestcontainersConfig {
     private static final String PROMPT = "Suggest a three-day itinerary for Lisbon.";
     private static final String AI_ANSWER =
             "Start with Alfama and the castle on day one, Belém on day two, and Sintra on day three.";
+    private static final String INVALID_TEXT =
+            "content must not contain null characters or malformed Unicode";
+    private static final ObjectMapper MAPPER =
+            JsonMapper.builder().enable(JsonWriteFeature.ESCAPE_NON_ASCII).build();
 
     @Autowired
     private MockMvc mockMvc;
@@ -145,6 +159,29 @@ class ConversationCreateTest extends TestcontainersConfig {
                 .andExpect(status().isCreated());
 
         assertThat(conversationRepository.findAll().getFirst().getTitle()).isEqualTo(AI_ANSWER);
+    }
+
+    @Test
+    void longAiTitleIsTruncatedTo100CodePoints() throws Exception {
+        JUser caller = createUser("jdoe", UserRole.GUEST, true);
+        doReturn(new ChatResponse(List.of(new Generation(new AssistantMessage("T".repeat(150))))))
+                .when(chatModel).call(any(Prompt.class));
+
+        startConversation(body(PROMPT), tokenFor(caller)).andExpect(status().isCreated());
+
+        assertThat(conversationRepository.findAll().getFirst().getTitle()).isEqualTo("T".repeat(100));
+    }
+
+    @Test
+    void aiReplyWithUnpairedSurrogateIsCleaned() throws Exception {
+        JUser caller = createUser("jdoe", UserRole.GUEST, true);
+        doReturn(new ChatResponse(List.of(new Generation(new AssistantMessage("ok\ud800done \ud83d\ude00")))))
+                .when(chatModel).call(any(Prompt.class));
+
+        startConversation(body(PROMPT), tokenFor(caller)).andExpect(status().isCreated());
+
+        assertThat(conversationMessageRepository.findAll(Sort.by("createdAt")).getLast().getContent())
+                .isEqualTo("okdone \ud83d\ude00");
     }
 
     @Test
@@ -316,6 +353,24 @@ class ConversationCreateTest extends TestcontainersConfig {
     }
 
     @Test
+    void toolCallLimitSavesNothing() throws Exception {
+        JUser caller = createUser("jdoe", UserRole.GUEST, true);
+        doReturn(new ChatResponse(List.of(new Generation(new AssistantMessage("partial"),
+                ChatGenerationMetadata.builder()
+                        .finishReason(ToolCallLimitExceededException.FINISH_REASON)
+                        .build()))))
+                .when(chatModel).call(any(Prompt.class));
+
+        startConversation(body(PROMPT), tokenFor(caller))
+                .andExpect(status().isInternalServerError())
+                .andExpect(jsonPath("$.message").value("Failed to generate a reply, please try again later"));
+
+        assertThat(conversationRepository.count()).isZero();
+        assertThat(conversationMessageRepository.count()).isZero();
+        assertThat(eventLogRepository.count()).isZero();
+    }
+
+    @Test
     void missingContentIsUnprocessable() throws Exception {
         assertUnprocessable("{}", "content is required and cannot be blank");
     }
@@ -341,6 +396,16 @@ class ConversationCreateTest extends TestcontainersConfig {
     }
 
     @Test
+    void nulInContentIsUnprocessable() throws Exception {
+        assertUnprocessable(body("a\u0000b"), INVALID_TEXT);
+    }
+
+    @Test
+    void loneSurrogateInContentIsUnprocessable() throws Exception {
+        assertUnprocessable(body("a\ud800b"), INVALID_TEXT);
+    }
+
+    @Test
     void missingBodyIsBadRequest() throws Exception {
         JUser caller = createUser("jdoe", UserRole.GUEST, true);
 
@@ -356,6 +421,17 @@ class ConversationCreateTest extends TestcontainersConfig {
         JUser caller = createUser("jdoe", UserRole.GUEST, true);
 
         startConversation("{\"content\":", tokenFor(caller))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Request body is missing or malformed."));
+
+        assertNothingSaved();
+    }
+
+    @Test
+    void oversizedBodyIsBadRequest() throws Exception {
+        JUser caller = createUser("jdoe", UserRole.GUEST, true);
+
+        startConversation(body("a".repeat(70_000)), tokenFor(caller))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value("Request body is missing or malformed."));
 
@@ -452,6 +528,7 @@ class ConversationCreateTest extends TestcontainersConfig {
         assertThat(event.getHost().getId()).isEqualTo(host.getId());
         assertThat(event.getSeverity()).isEqualTo(EventLogSeverity.MEDIUM);
         assertThat(event.getDescription()).isEqualTo(description);
+        verify(chatModel, never()).call(any(Prompt.class));
     }
 
     private void assertNothingSaved() {
@@ -478,7 +555,7 @@ class ConversationCreateTest extends TestcontainersConfig {
     }
 
     private static String body(String content) {
-        return new ObjectMapper().writeValueAsString(Map.of("content", content));
+        return MAPPER.writeValueAsString(Map.of("content", content));
     }
 
     private ResultActions startConversation(String body, String token) throws Exception {

@@ -58,8 +58,8 @@ public class ConversationService {
         hostEventService.rejectBannedHost(host, EventLogSeverity.MEDIUM,
                 "[CONVERSATION]: Operation failed due to banned host", request);
 
-        String reply = aiService.generateReply(List.of(new Turn(Issuer.USER, input.content())));
         String title = aiService.generateTitle(input.content());
+        String reply = aiService.generateReply(List.of(new Turn(Issuer.USER, input.content())));
 
         return transactionTemplate.execute(
                 status -> save(caller, host, title, input.content(), reply, request));

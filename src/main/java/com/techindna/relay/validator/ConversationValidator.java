@@ -13,5 +13,6 @@ public class ConversationValidator {
     public void validatePrompt(ConversationMessageInput input) {
         dataValidator.checkNullData("content", input.content());
         dataValidator.checkStringLength("content", input.content(), 4000);
+        dataValidator.checkValidText("content", input.content());
     }
 }

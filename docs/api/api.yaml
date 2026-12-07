@@ -2337,11 +2337,16 @@ paths:
         human). An LLM generates the AI's reply (issuer agent) and the conversation's
         title from that message; the title is cut to 100 characters. The conversation and
         both conversation messages are saved, and only the AI's reply is returned; its
-        conversationId identifies the new conversation. The content is stored as sent
-        (not trimmed), and its length is counted in Unicode characters. While answering,
+        conversationId identifies the new conversation. The title is generated first by a
+        cheap call that sends no tools, so a failure there costs no agent round trip, and
+        the reply is generated second. The content is stored as sent (not trimmed), its
+        length is counted in Unicode characters, and content holding a NUL character or an
+        unpaired surrogate is rejected with 422 before any LLM call. While answering,
         the AI can call the tools of POST /mcp as the caller, with the caller's
         permissions: read the caller's profile, messages, hosts and event logs, and send
-        or delete messages, change the profile, and ban or authorize hosts. Each call is
+        or delete messages, change the profile, and ban or authorize hosts. A tool exists
+        only for an operation this API already implements, so the AI cannot reach the
+        endpoints that are still specified but unbuilt. Each call is
         recorded like the matching request, and the AI stops after 10 tool calls. If the
         LLM fails, or hits that limit, nothing is saved in the conversation, so the
         request can be retried as is, but the effects of the tool calls already made are
@@ -2485,6 +2490,13 @@ paths:
                     status: 422
                     error: UNPROCESSABLE CONTENT
                     message: content must not exceed 4000 characters
+                    timestamp: 2026-07-20T15:00:00Z
+                invalidText:
+                  summary: Content holds a NUL character or an unpaired surrogate
+                  value:
+                    status: 422
+                    error: UNPROCESSABLE CONTENT
+                    message: content must not contain null characters or malformed Unicode
                     timestamp: 2026-07-20T15:00:00Z
         '500':
           description: >-
@@ -4098,7 +4110,7 @@ components:
           type: string
           minLength: 1
           maxLength: 4000
-          description: Cannot be blank
+          description: Cannot be blank, and must hold no NUL character or unpaired surrogate
       example:
         content: Suggest a three-day itinerary for Lisbon.
 

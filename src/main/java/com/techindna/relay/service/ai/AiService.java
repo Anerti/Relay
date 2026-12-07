@@ -10,6 +10,7 @@ import static com.techindna.relay.service.ai.AiSystemPrompt.TITLE_PROMPT;
 import com.techindna.relay.exception.http.InternalServerErrorException;
 import java.util.List;
 import java.util.Objects;
+import java.util.regex.Pattern;
 
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
@@ -34,6 +35,7 @@ public class AiService {
 
     private static final String GENERATION_FAILED = "Failed to generate a reply, please try again later";
     private static final int MAX_TITLE_LENGTH = 100;
+    private static final Pattern INVALID_CHARACTERS = Pattern.compile("[\\u0000\\uD800-\\uDFFF]");
 
     private final ChatClient chatClient;
     private final AiMessageMapper aiMessageMapper;
@@ -93,7 +95,7 @@ public class AiService {
     }
 
     private static String cleaned(String text) {
-        return text == null ? "" : text.replace("\u0000", "").strip();
+        return text == null ? "" : INVALID_CHARACTERS.matcher(text).replaceAll("").strip();
     }
 
     private static boolean isComplete(Generation generation) {
