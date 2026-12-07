@@ -36,6 +36,14 @@ public class DataValidator {
         }
     }
 
+    public void checkValidText(String field, String value) {
+        if (value != null && value.codePoints()
+                .anyMatch(codePoint -> codePoint == 0 || Character.getType(codePoint) == Character.SURROGATE)) {
+            throw new UnprocessableContentException(
+                    String.format("%s must not contain null characters or malformed Unicode", field));
+        }
+    }
+
     public void validateSearchString(String value) {
         checkStringLength("search", value, 100);
         if (value != null && !SEARCH_FORMAT.matcher(value).matches()) {

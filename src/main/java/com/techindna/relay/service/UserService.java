@@ -119,7 +119,11 @@ public class UserService {
     }
 
     @Transactional(readOnly = true)
-    public PageResponse<User> listUsers(String search, String order, String role, int page, int size) {
+    public PageResponse<User> listUsers(
+            String search, String order, String role, int page, int size, Authentication authentication) {
+        if (RBACRules.roleOf(authentication) != UserRole.SUPERUSER) {
+            throw new ForbiddenException("Insufficient privileges.");
+        }
         dataValidator.validateSearchString(search);
         dataValidator.validatePagination(page, size);
 
