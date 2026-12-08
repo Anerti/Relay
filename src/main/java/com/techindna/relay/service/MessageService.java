@@ -11,6 +11,7 @@ import com.techindna.relay.repository.UserRepository;
 import com.techindna.relay.repository.model.JHost;
 import com.techindna.relay.repository.model.JMessage;
 import com.techindna.relay.repository.model.JUser;
+import com.techindna.relay.security.RBACRules;
 import com.techindna.relay.service.event.HostEventService;
 import com.techindna.relay.service.mapper.MessageMapper;
 import com.techindna.relay.validator.DataValidator;
@@ -43,19 +44,24 @@ public class MessageService {
     private final HostEventService hostEventService;
 
     @Transactional(noRollbackFor = ForbiddenException.class)
-    public PageResponse<Message> listMessages(
-            UUID userId, String order, int page, int size, Authentication authentication, HttpServletRequest request) {
+    public PageResponse<Message> listMessages(UUID callerId, UUID userId, String order, int page, int size,
+            Authentication authentication, HttpServletRequest request) {
         dataValidator.validatePagination(page, size);
 
         JUser caller = userRepository.findById(UUID.fromString(authentication.getName()))
                 .orElseThrow(() -> new NotFoundException(USER_NOT_FOUND));
+
+        JUser account = userRepository.findById(callerId)
+                .orElseThrow(() -> new NotFoundException(USER_NOT_FOUND));
+
+        RBACRules.authorize(RBACRules.roleOf(authentication), caller.getId(), account.getRole(), account.getId());
 
         JHost host = hostEventService.recordHost(caller, request);
         assertAllowed(caller, host, "View", request);
 
         PageResponse<Message> messages = messageMapper.toPageResponse(
                 messageRepository.findConversation(
-                        caller.getId(),
+                        account.getId(),
                         userId,
                         PageRequest.of(
                                 page - 1,

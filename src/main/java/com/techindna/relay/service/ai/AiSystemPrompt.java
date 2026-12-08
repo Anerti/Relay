@@ -19,7 +19,7 @@ final class AiSystemPrompt {
             Read tools:
             - getUser: the user's profile.
             - listUsers: other accounts, superusers only.
-            - listMessages: the direct messages exchanged with one other user.
+            - listMessages: the direct messages the account exchanged with one other user.
             - listHosts: the IP addresses that accessed the account, with their ban status.
             - listEventLogs: what happened on one of those hosts.
             - getEventLog: one of those events in full, with the host's geolocation.

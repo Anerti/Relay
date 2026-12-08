@@ -235,7 +235,7 @@ class MessageDeleteTest extends TestcontainersConfig {
         deleteMessage(deleted.getId().toString(), tokenFor(caller))
                 .andExpect(status().isNoContent());
 
-        perform(get("/messages/users/{userId}", other.getId()), tokenFor(caller))
+        perform(get("/users/{callerId}/messages/users/{userId}", caller.getId(), other.getId()), tokenFor(caller))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data", hasSize(1)))
                 .andExpect(jsonPath("$.data[0].id").value(kept.getId().toString()));

@@ -1,8 +1,10 @@
 package com.techindna.relay.mcp;
 
+import static com.techindna.relay.mcp.ToolSupport.ACCOUNT;
 import static com.techindna.relay.mcp.ToolSupport.OLDEST_FIRST;
 import static com.techindna.relay.mcp.ToolSupport.PAGE;
 import static com.techindna.relay.mcp.ToolSupport.SIZE;
+import static com.techindna.relay.mcp.ToolSupport.accountOf;
 import static com.techindna.relay.mcp.ToolSupport.call;
 import static com.techindna.relay.mcp.ToolSupport.caller;
 import static com.techindna.relay.mcp.ToolSupport.pageOf;
@@ -25,14 +27,17 @@ public class MessageTools {
 
     private final MessageService messageService;
 
-    @Tool(description = "List the direct messages exchanged between the caller and another user.")
+    @Tool(description = "List the direct messages an account exchanged with another user,"
+            + " by default the caller's own account.")
     public PageResponse<Message> listMessages(
-            @ToolParam(description = "Id of the other user in the conversation, not the caller") String userId,
+            @ToolParam(required = false, description = ACCOUNT) String callerId,
+            @ToolParam(description = "Id of the other user in the conversation, not the account") String userId,
             @ToolParam(required = false, description = OLDEST_FIRST) String order,
             @ToolParam(required = false, description = PAGE) Integer page,
             @ToolParam(required = false, description = SIZE) Integer size) {
         return call(() -> messageService.listMessages(
-                uuidOf("userId", userId), order, pageOf(page), sizeOf(size), caller(), request()));
+                accountOf("callerId", callerId), uuidOf("userId", userId), order, pageOf(page), sizeOf(size),
+                caller(), request()));
     }
 
     @Tool(description = "Send a direct message from the caller to another user.")
