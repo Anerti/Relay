@@ -1,6 +1,7 @@
 package com.techindna.relay.repository;
 
 import com.techindna.relay.repository.model.JConversation;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -9,6 +10,8 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 public interface ConversationRepository extends JpaRepository<JConversation, UUID> {
+
+    Optional<JConversation> findByIdAndUserId(UUID id, UUID userId);
 
     @Query(
             """

@@ -14,12 +14,14 @@ import com.techindna.relay.entity.enums.EventLogSeverity;
 import com.techindna.relay.entity.enums.HostStatus;
 import com.techindna.relay.entity.enums.UserRole;
 import com.techindna.relay.entity.enums.UserStatus;
+import com.techindna.relay.repository.ConversationMessageRepository;
 import com.techindna.relay.repository.ConversationRepository;
 import com.techindna.relay.repository.EventLogRepository;
 import com.techindna.relay.repository.HostRepository;
 import com.techindna.relay.repository.MessageRepository;
 import com.techindna.relay.repository.UserRepository;
 import com.techindna.relay.repository.model.JConversation;
+import com.techindna.relay.repository.model.JConversationMessage;
 import com.techindna.relay.repository.model.JEventLog;
 import com.techindna.relay.repository.model.JHost;
 import com.techindna.relay.repository.model.JUser;
@@ -70,6 +72,9 @@ class McpServerTest extends TestcontainersConfig {
     private ConversationRepository conversationRepository;
 
     @Autowired
+    private ConversationMessageRepository conversationMessageRepository;
+
+    @Autowired
     private JwtTokenProvider jwtTokenProvider;
 
     @MockitoSpyBean
@@ -80,6 +85,7 @@ class McpServerTest extends TestcontainersConfig {
         eventLogRepository.deleteAll();
         hostRepository.deleteAll();
         messageRepository.deleteAll();
+        conversationMessageRepository.deleteAll();
         conversationRepository.deleteAll();
         userRepository.deleteAll();
     }
@@ -153,7 +159,7 @@ class McpServerTest extends TestcontainersConfig {
                 .andExpect(jsonPath("$.result.tools[*].name", containsInAnyOrder(
                         "listUsers", "getUser", "updateUser", "listHosts", "updateHostStatus",
                         "listEventLogs", "getEventLog", "listMessages", "sendMessage", "deleteMessage",
-                        "listConversations")));
+                        "listConversations", "listConversationMessages")));
     }
 
     @Test
@@ -414,6 +420,39 @@ class McpServerTest extends TestcontainersConfig {
 
         assertThat(page.at("/data/0/title").asString()).isEqualTo("Three days in Lisbon");
         assertThat(page.at("/meta/total").asLong()).isOne();
+    }
+
+    @Test
+    void listConversationMessagesReturnsTheConversationMessages() throws Exception {
+        JUser caller = createUser("jdoe", UserRole.GUEST);
+        JConversation conversation = conversationRepository.saveAndFlush(JConversation.builder()
+                .user(caller)
+                .title("Three days in Lisbon")
+                .build());
+        conversationMessageRepository.saveAndFlush(JConversationMessage.builder()
+                .conversation(conversation)
+                .content("Suggest a three-day itinerary for Lisbon.")
+                .build());
+
+        JsonNode page = callTool("listConversationMessages",
+                Map.of("conversationId", conversation.getId().toString()), caller);
+
+        assertThat(page.at("/data/0/issuer").asString()).isEqualTo("HUMAN");
+        assertThat(page.at("/data/0/content").asString()).isEqualTo("Suggest a three-day itinerary for Lisbon.");
+        assertThat(page.at("/meta/total").asLong()).isOne();
+    }
+
+    @Test
+    void listConversationMessagesRejectsAnotherUsersConversation() throws Exception {
+        JUser caller = createUser("jdoe", UserRole.GUEST);
+        JUser other = createUser("alice", UserRole.GUEST);
+        JConversation conversation = conversationRepository.saveAndFlush(JConversation.builder()
+                .user(other)
+                .title("Her own conversation")
+                .build());
+
+        assertToolError("listConversationMessages",
+                Map.of("conversationId", conversation.getId().toString()), caller, "Conversation not found");
     }
 
     private JsonNode callTool(String tool, Map<String, Object> arguments, JUser caller) throws Exception {

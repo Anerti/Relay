@@ -32,7 +32,7 @@ class AiServiceToolTest extends TestcontainersConfig {
         assertThat(attachedTools()).containsExactlyInAnyOrder(
                 "listUsers", "getUser", "updateUser", "listHosts", "updateHostStatus",
                 "listEventLogs", "getEventLog", "listMessages", "sendMessage", "deleteMessage",
-                "listConversations");
+                "listConversations", "listConversationMessages");
     }
 
     @Test
