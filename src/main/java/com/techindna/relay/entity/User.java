@@ -2,7 +2,6 @@ package com.techindna.relay.entity;
 
 import com.techindna.relay.entity.enums.UserRole;
 import com.techindna.relay.entity.enums.UserStatus;
-
 import java.time.Instant;
 import java.util.UUID;
 
@@ -15,5 +14,4 @@ public record User(
         UserRole role,
         UserStatus userStatus,
         Instant createdAt,
-        Instant updatedAt
-) {}
+        Instant updatedAt) {}

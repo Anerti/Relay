@@ -6,7 +6,6 @@ import jakarta.mail.internet.MimeMessage;
 import java.nio.charset.StandardCharsets;
 import java.util.Locale;
 import java.util.Map;
-
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -29,9 +28,9 @@ public class EmailService {
 
     private final JavaMailSender javaMailSender;
     private final ITemplateEngine templateEngine;
+
     @Value("${spring.mail.username:}")
     private String sender;
-
 
     public void sendMail(EmailDetails details) {
         if (!StringUtils.hasText(sender)) {

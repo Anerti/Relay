@@ -15,7 +15,10 @@ public class McpConfig {
 
     @Bean
     ToolCallbackProvider relayToolCallbacks(
-            UserTools userTools, HostTools hostTools, EventLogTools eventLogTools, MessageTools messageTools,
+            UserTools userTools,
+            HostTools hostTools,
+            EventLogTools eventLogTools,
+            MessageTools messageTools,
             ConversationTools conversationTools) {
         return MethodToolCallbackProvider.builder()
                 .toolObjects(userTools, hostTools, eventLogTools, messageTools, conversationTools)

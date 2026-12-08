@@ -35,8 +35,15 @@ public class EventLogTools {
             @ToolParam(required = false, description = NEWEST_FIRST) String order,
             @ToolParam(required = false, description = PAGE) Integer page,
             @ToolParam(required = false, description = SIZE) Integer size) {
-        return call(() -> eventLogService.listEventLogs(
-                accountOf(userId), uuidOf("hostId", hostId), order, pageOf(page), sizeOf(size), caller(), request()));
+        return call(() ->
+                eventLogService.listEventLogs(
+                        accountOf(userId),
+                        uuidOf("hostId", hostId),
+                        order,
+                        pageOf(page),
+                        sizeOf(size),
+                        caller(),
+                        request()));
     }
 
     @Tool(description = "Get one event log with its host and the host's IP geolocation.")
@@ -44,7 +51,12 @@ public class EventLogTools {
             @ToolParam(required = false, description = ACCOUNT) String userId,
             @ToolParam(description = HOST) String hostId,
             @ToolParam(description = "Id of the event log, from listEventLogs") String logId) {
-        return call(() -> eventLogService.getEventLog(
-                accountOf(userId), uuidOf("hostId", hostId), uuidOf("logId", logId), caller(), request()));
+        return call(() ->
+                eventLogService.getEventLog(
+                        accountOf(userId),
+                        uuidOf("hostId", hostId),
+                        uuidOf("logId", logId),
+                        caller(),
+                        request()));
     }
 }

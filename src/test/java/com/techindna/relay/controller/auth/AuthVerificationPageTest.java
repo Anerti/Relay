@@ -40,23 +40,17 @@ class AuthVerificationPageTest extends TestcontainersConfig {
     private static final String TOKEN_PREFIX = "auth:verification:";
     private static final String PASSWORD = "StrongPassword1!";
 
-    @Autowired
-    private MockMvc mockMvc;
+    @Autowired private MockMvc mockMvc;
 
-    @Autowired
-    private UserRepository userRepository;
+    @Autowired private UserRepository userRepository;
 
-    @Autowired
-    private HostRepository hostRepository;
+    @Autowired private HostRepository hostRepository;
 
-    @Autowired
-    private EventLogRepository eventLogRepository;
+    @Autowired private EventLogRepository eventLogRepository;
 
-    @Autowired
-    private StringRedisTemplate redis;
+    @Autowired private StringRedisTemplate redis;
 
-    @MockitoSpyBean
-    private VerificationTokenService verificationTokenService;
+    @MockitoSpyBean private VerificationTokenService verificationTokenService;
 
     @BeforeEach
     void clean() {
@@ -76,58 +70,87 @@ class AuthVerificationPageTest extends TestcontainersConfig {
                 .andExpect(content().contentTypeCompatibleWith(MediaType.TEXT_HTML))
                 .andExpect(header().string(HttpHeaders.CACHE_CONTROL, "no-store"))
                 .andExpect(header().string("Referrer-Policy", "no-referrer"))
-                .andExpect(content().string(containsString(
-                        "<form method=\"post\" action=\"/auth/mfa/confirm/register/" + token + "\">")));
+                .andExpect(
+                        content()
+                                .string(
+                                        containsString(
+                                                "<form method=\"post\" action=\"/auth/mfa/confirm/register/"
+                                                        + token
+                                                        + "\">")));
 
-        assertThat(redis.opsForValue().get(TOKEN_PREFIX + token)).isEqualTo("REGISTER:" + user.getId());
+        assertThat(redis.opsForValue().get(TOKEN_PREFIX + token))
+                .isEqualTo("REGISTER:" + user.getId());
         assertThat(userRepository.findAll().getFirst().getVerified()).isFalse();
     }
 
     @Test
     void loginLinkShowsLoginConfirmationFormWithoutConsumingToken() throws Exception {
-        JUser user = userRepository.saveAndFlush(JUser.builder()
-                .username("jdoe")
-                .password("hash")
-                .firstName("John")
-                .lastName("Doe")
-                .email("jdoe@example.com")
-                .verified(true)
-                .build());
+        JUser user =
+                userRepository.saveAndFlush(
+                        JUser.builder()
+                                .username("jdoe")
+                                .password("hash")
+                                .firstName("John")
+                                .lastName("Doe")
+                                .email("jdoe@example.com")
+                                .verified(true)
+                                .build());
         String token = verificationTokenService.createForUser(user.getId(), VerificationFlow.LOGIN);
 
         verificationPage(token)
                 .andExpect(status().isOk())
-                .andExpect(content().string(containsString(
-                        "<form method=\"post\" action=\"/auth/mfa/confirm/login/" + token + "\">")));
+                .andExpect(
+                        content()
+                                .string(
+                                        containsString(
+                                                "<form method=\"post\" action=\"/auth/mfa/confirm/login/"
+                                                        + token
+                                                        + "\">")));
 
-        assertThat(redis.opsForValue().get(TOKEN_PREFIX + token)).isEqualTo("LOGIN:" + user.getId());
+        assertThat(redis.opsForValue().get(TOKEN_PREFIX + token))
+                .isEqualTo("LOGIN:" + user.getId());
     }
 
     @Test
     void unlockLinkShowsUnlockConfirmationFormWithoutConsumingToken() throws Exception {
         UUID userId = UUID.randomUUID();
-        String token = verificationTokenService.createForUser(userId, VerificationFlow.UNLOCK_ACCOUNT);
+        String token =
+                verificationTokenService.createForUser(userId, VerificationFlow.UNLOCK_ACCOUNT);
 
         verificationPage(token)
                 .andExpect(status().isOk())
-                .andExpect(content().string(containsString(
-                        "<form method=\"post\" action=\"/auth/mfa/confirm/unlock/" + token + "\">")));
+                .andExpect(
+                        content()
+                                .string(
+                                        containsString(
+                                                "<form method=\"post\" action=\"/auth/mfa/confirm/unlock/"
+                                                        + token
+                                                        + "\">")));
 
-        assertThat(redis.opsForValue().get(TOKEN_PREFIX + token)).isEqualTo("UNLOCK_ACCOUNT:" + userId);
+        assertThat(redis.opsForValue().get(TOKEN_PREFIX + token))
+                .isEqualTo("UNLOCK_ACCOUNT:" + userId);
     }
 
     @Test
     void changeEmailLinkShowsChangeEmailConfirmationFormWithoutConsumingToken() throws Exception {
         UUID userId = UUID.randomUUID();
-        String token = verificationTokenService.createForEmailChange(userId, "jdoe.new@example.com");
+        String token =
+                verificationTokenService.createForEmailChange(userId, "jdoe.new@example.com");
 
         verificationPage(token)
                 .andExpect(status().isOk())
-                .andExpect(content().string(containsString(
-                        "<form method=\"post\" action=\"/auth/mfa/confirm/change-email/" + token + "\">")));
+                .andExpect(
+                        content()
+                                .string(
+                                        containsString(
+                                                "<form method=\"post\" action=\"/auth/mfa/confirm/change-email/"
+                                                        + token
+                                                        + "\">")));
 
-        assertThat(redis.opsForValue().get(TOKEN_PREFIX + token)).isEqualTo("CHANGE_EMAIL:" + userId);
-        assertThat(redis.opsForValue().get("auth:new-email:" + token)).isEqualTo("jdoe.new@example.com");
+        assertThat(redis.opsForValue().get(TOKEN_PREFIX + token))
+                .isEqualTo("CHANGE_EMAIL:" + userId);
+        assertThat(redis.opsForValue().get("auth:new-email:" + token))
+                .isEqualTo("jdoe.new@example.com");
     }
 
     @Test
@@ -137,20 +160,31 @@ class AuthVerificationPageTest extends TestcontainersConfig {
 
         verificationPage(token)
                 .andExpect(status().isOk())
-                .andExpect(content().string(containsString(
-                        "<form method=\"post\" action=\"/auth/mfa/confirm/register/" + token + "\">")));
+                .andExpect(
+                        content()
+                                .string(
+                                        containsString(
+                                                "<form method=\"post\" action=\"/auth/mfa/confirm/register/"
+                                                        + token
+                                                        + "\">")));
     }
 
     @Test
     void redisFailureFallsBackToRegisterForm() throws Exception {
         String token = UUID.randomUUID().toString();
         doThrow(new RedisConnectionFailureException("Redis unavailable"))
-                .when(verificationTokenService).findFlow(any());
+                .when(verificationTokenService)
+                .findFlow(any());
 
         verificationPage(token)
                 .andExpect(status().isOk())
-                .andExpect(content().string(containsString(
-                        "<form method=\"post\" action=\"/auth/mfa/confirm/register/" + token + "\">")));
+                .andExpect(
+                        content()
+                                .string(
+                                        containsString(
+                                                "<form method=\"post\" action=\"/auth/mfa/confirm/register/"
+                                                        + token
+                                                        + "\">")));
     }
 
     @Test
@@ -160,8 +194,13 @@ class AuthVerificationPageTest extends TestcontainersConfig {
 
         verificationPage(token)
                 .andExpect(status().isOk())
-                .andExpect(content().string(containsString(
-                        "<form method=\"post\" action=\"/auth/mfa/confirm/register/" + token + "\">")));
+                .andExpect(
+                        content()
+                                .string(
+                                        containsString(
+                                                "<form method=\"post\" action=\"/auth/mfa/confirm/register/"
+                                                        + token
+                                                        + "\">")));
     }
 
     @Test
@@ -169,8 +208,11 @@ class AuthVerificationPageTest extends TestcontainersConfig {
         verificationPage("\"><script>alert(1)")
                 .andExpect(status().isOk())
                 .andExpect(content().string(not(containsString("<script>"))))
-                .andExpect(content().string(containsString(
-                        "action=\"/auth/mfa/confirm/register/%22%3E%3Cscript%3Ealert(1)\"")));
+                .andExpect(
+                        content()
+                                .string(
+                                        containsString(
+                                                "action=\"/auth/mfa/confirm/register/%22%3E%3Cscript%3Ealert(1)\"")));
     }
 
     @Test
@@ -191,16 +233,19 @@ class AuthVerificationPageTest extends TestcontainersConfig {
     }
 
     private String registerAndGetToken() throws Exception {
-        mockMvc.perform(post("/auth/register")
-                        .with(request -> {
-                            request.setRemoteAddr("203.0.113.42");
-                            return request;
-                        })
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {"username": "jdoe", "password": "%s", "confirmPassword": "%s",
-                                 "firstName": "John", "lastName": "Doe", "email": "jdoe@example.com"}
-                                """.formatted(PASSWORD, PASSWORD)))
+        mockMvc.perform(
+                        post("/auth/register")
+                                .with(request -> {
+                                    request.setRemoteAddr("203.0.113.42");
+                                    return request;
+                                })
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(
+                                        """
+                                        {"username": "jdoe", "password": "%s", "confirmPassword": "%s",
+                                         "firstName": "John", "lastName": "Doe", "email": "jdoe@example.com"}
+                                        """
+                                                .formatted(PASSWORD, PASSWORD)))
                 .andExpect(status().isAccepted());
         return redis.keys(TOKEN_PREFIX + "*").iterator().next().substring(TOKEN_PREFIX.length());
     }

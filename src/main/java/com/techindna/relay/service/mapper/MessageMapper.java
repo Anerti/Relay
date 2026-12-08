@@ -27,8 +27,6 @@ public class MessageMapper {
         List<Message> data = messages.getContent().stream().map(this::toDomain).toList();
 
         return new PageResponse<>(
-                data.isEmpty() ? null : data,
-                new Meta(page, size, messages.getTotalElements())
-        );
+                data.isEmpty() ? null : data, new Meta(page, size, messages.getTotalElements()));
     }
 }

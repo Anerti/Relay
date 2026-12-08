@@ -18,20 +18,15 @@ import org.springframework.web.client.RestClient;
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class AuthRegistrationForwardedForTest extends TestcontainersConfig {
 
-    @LocalServerPort
-    private int port;
+    @LocalServerPort private int port;
 
-    @Autowired
-    private UserRepository userRepository;
+    @Autowired private UserRepository userRepository;
 
-    @Autowired
-    private HostRepository hostRepository;
+    @Autowired private HostRepository hostRepository;
 
-    @Autowired
-    private EventLogRepository eventLogRepository;
+    @Autowired private EventLogRepository eventLogRepository;
 
-    @Autowired
-    private StringRedisTemplate redis;
+    @Autowired private StringRedisTemplate redis;
 
     @BeforeEach
     void clean() {
@@ -43,17 +38,20 @@ class AuthRegistrationForwardedForTest extends TestcontainersConfig {
 
     @Test
     void forwardedForHeaderIsIgnoredWithoutTrustedProxy() {
-        RestClient.create("http://127.0.0.1:" + port).post()
+        RestClient.create("http://127.0.0.1:" + port)
+                .post()
                 .uri("/auth/register")
                 .contentType(MediaType.APPLICATION_JSON)
                 .header("X-Forwarded-For", "203.0.113.42")
-                .body("""
+                .body(
+                        """
                         {"username": "jdoe", "password": "StrongPassword1!", "confirmPassword": "StrongPassword1!",
                          "firstName": "John", "lastName": "Doe", "email": "jdoe@example.com"}
                         """)
                 .retrieve()
                 .toBodilessEntity();
 
-        assertThat(hostRepository.findAll().getFirst().getIpAddress().getHostAddress()).isEqualTo("127.0.0.1");
+        assertThat(hostRepository.findAll().getFirst().getIpAddress().getHostAddress())
+                .isEqualTo("127.0.0.1");
     }
 }

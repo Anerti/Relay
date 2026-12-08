@@ -21,11 +21,9 @@ import org.springframework.test.web.servlet.ResultActions;
 @AutoConfigureMockMvc
 class SyncControllerTest extends TestcontainersConfig {
 
-    @Autowired
-    private MockMvc mockMvc;
+    @Autowired private MockMvc mockMvc;
 
-    @Autowired
-    private JwtTokenProvider jwtTokenProvider;
+    @Autowired private JwtTokenProvider jwtTokenProvider;
 
     @Test
     void synReturnsAck() throws Exception {
@@ -36,27 +34,26 @@ class SyncControllerTest extends TestcontainersConfig {
 
     @Test
     void validTokenIsAccepted() throws Exception {
-        syn("Bearer " + tokenBoundTo("127.0.0.1"))
-                .andExpect(status().isOk());
+        syn("Bearer " + tokenBoundTo("127.0.0.1")).andExpect(status().isOk());
     }
 
     @Test
     void tokenFromAnotherIpIsRejected() throws Exception {
         syn("Bearer " + tokenBoundTo("198.51.100.1"))
                 .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.message").value("Cannot access this resource from the current IP address."));
+                .andExpect(
+                        jsonPath("$.message")
+                                .value("Cannot access this resource from the current IP address."));
     }
 
     @Test
     void malformedTokenIsIgnored() throws Exception {
-        syn("Bearer not-a-jwt")
-                .andExpect(status().isOk());
+        syn("Bearer not-a-jwt").andExpect(status().isOk());
     }
 
     @Test
     void onlyGetIsPublic() throws Exception {
-        mockMvc.perform(post("/syn"))
-                .andExpect(status().isUnauthorized());
+        mockMvc.perform(post("/syn")).andExpect(status().isUnauthorized());
     }
 
     private String tokenBoundTo(String ipAddress) {

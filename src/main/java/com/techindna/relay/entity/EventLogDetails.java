@@ -10,5 +10,4 @@ public record EventLogDetails(
         String userAgent,
         EventLogSeverity severity,
         String description,
-        Instant createdAt
-) {}
+        Instant createdAt) {}

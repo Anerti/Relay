@@ -12,7 +12,8 @@ public final class ABACRules {
         if (tokenIpAddress == null
                 || tokenIpAddress.isBlank()
                 || (requestIpAddress != null && !tokenIpAddress.equals(requestIpAddress))) {
-            throw new ForbiddenException("Cannot access this resource from the current IP address.");
+            throw new ForbiddenException(
+                    "Cannot access this resource from the current IP address.");
         }
     }
 
@@ -25,8 +26,10 @@ public final class ABACRules {
     }
 
     public static void rejectBannedHost(JHost host, String ipAddress, Runnable audit) {
-        deny(host.getStatus() == HostStatus.BANNED,
-                "Host " + ipAddress + " is banned from accessing this account", audit);
+        deny(
+                host.getStatus() == HostStatus.BANNED,
+                "Host " + ipAddress + " is banned from accessing this account",
+                audit);
     }
 
     private static void deny(boolean denied, String message, Runnable audit) {

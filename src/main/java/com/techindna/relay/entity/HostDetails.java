@@ -19,5 +19,4 @@ public record HostDetails(
         Double longitude,
         Integer accuracyRadius,
         Long autonomousSystemNumber,
-        String autonomousSystemOrganization
-) {}
+        String autonomousSystemOrganization) {}

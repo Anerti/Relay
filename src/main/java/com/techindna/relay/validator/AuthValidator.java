@@ -52,7 +52,8 @@ public class AuthValidator {
         boolean emailProvided = email != null && !email.isBlank();
 
         if (!usernameProvided && !emailProvided) {
-            throw new UnprocessableContentException("Username or email is required and cannot be blank");
+            throw new UnprocessableContentException(
+                    "Username or email is required and cannot be blank");
         }
 
         if (usernameProvided && emailProvided) {
@@ -107,7 +108,8 @@ public class AuthValidator {
         dataValidator.checkNullData("oldPassword", input.oldPassword());
         dataValidator.checkStringLength("oldPassword", input.oldPassword(), 255);
 
-        dataValidator.checkPasswordSecurityLevel("newPassword", input.newPassword(), "New password");
+        dataValidator.checkPasswordSecurityLevel(
+                "newPassword", input.newPassword(), "New password");
         dataValidator.checkNullData("confirmNewPassword", input.confirmNewPassword());
         if (!input.newPassword().equals(input.confirmNewPassword())) {
             throw new UnprocessableContentException("Passwords do not match");

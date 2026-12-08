@@ -45,22 +45,18 @@ class EventLogListTest extends TestcontainersConfig {
     private static final String USER_AGENT = "EventLogListTest/1.0";
     private static final String READ_EVENT = "[HOST]: Event logs read for " + HOST_IP;
     private static final String FORBIDDEN = "Cannot access this resource.";
-    private static final Instant LAST_SEEN = Instant.now().minusSeconds(60).truncatedTo(ChronoUnit.SECONDS);
+    private static final Instant LAST_SEEN =
+            Instant.now().minusSeconds(60).truncatedTo(ChronoUnit.SECONDS);
 
-    @Autowired
-    private MockMvc mockMvc;
+    @Autowired private MockMvc mockMvc;
 
-    @Autowired
-    private UserRepository userRepository;
+    @Autowired private UserRepository userRepository;
 
-    @Autowired
-    private HostRepository hostRepository;
+    @Autowired private HostRepository hostRepository;
 
-    @Autowired
-    private EventLogRepository eventLogRepository;
+    @Autowired private EventLogRepository eventLogRepository;
 
-    @Autowired
-    private JwtTokenProvider jwtTokenProvider;
+    @Autowired private JwtTokenProvider jwtTokenProvider;
 
     @BeforeEach
     void clean() {
@@ -74,16 +70,24 @@ class EventLogListTest extends TestcontainersConfig {
         JUser user = createUser("jdoe", UserRole.GUEST);
         JHost host = createHost(user, HOST_IP);
         JEventLog older = createEvent(host, EventLogSeverity.INFO, "[LOGIN]: Account signed in");
-        JEventLog newer = createEvent(host, EventLogSeverity.MEDIUM, "[LOGIN FAILED]: invalid credentials");
+        JEventLog newer =
+                createEvent(host, EventLogSeverity.MEDIUM, "[LOGIN FAILED]: invalid credentials");
         JEventLog stored = eventLogRepository.findById(newer.getId()).orElseThrow();
 
         listLogs(user.getId().toString(), host.getId().toString(), "", user)
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data[*].id").value(contains(newer.getId().toString(), older.getId().toString())))
+                .andExpect(
+                        jsonPath("$.data[*].id")
+                                .value(
+                                        contains(
+                                                newer.getId().toString(),
+                                                older.getId().toString())))
                 .andExpect(jsonPath("$.data[0].hostId").value(host.getId().toString()))
                 .andExpect(jsonPath("$.data[0].userAgent").value("Seeded/1.0"))
                 .andExpect(jsonPath("$.data[0].severity").value("medium"))
-                .andExpect(jsonPath("$.data[0].description").value("[LOGIN FAILED]: invalid credentials"))
+                .andExpect(
+                        jsonPath("$.data[0].description")
+                                .value("[LOGIN FAILED]: invalid credentials"))
                 .andExpect(jsonPath("$.data[0].createdAt").value(stored.getCreatedAt().toString()))
                 .andExpect(jsonPath("$.meta.page").value(1))
                 .andExpect(jsonPath("$.meta.size").value(20))
@@ -119,9 +123,11 @@ class EventLogListTest extends TestcontainersConfig {
                 .andExpect(jsonPath("$.meta.total").value(1));
 
         assertThat(hostRepository.count()).isEqualTo(1);
-        assertThat(hostRepository.findById(host.getId()).orElseThrow().getLastSeenAt()).isAfter(LAST_SEEN);
+        assertThat(hostRepository.findById(host.getId()).orElseThrow().getLastSeenAt())
+                .isAfter(LAST_SEEN);
         assertThat(eventLogRepository.findAll())
-                .filteredOn(log -> ("[HOST]: Event logs read for " + CLIENT_IP).equals(log.getDescription()))
+                .filteredOn(log ->
+                        ("[HOST]: Event logs read for " + CLIENT_IP).equals(log.getDescription()))
                 .singleElement()
                 .satisfies(log -> assertThat(log.getHost().getId()).isEqualTo(host.getId()));
     }
@@ -192,7 +198,12 @@ class EventLogListTest extends TestcontainersConfig {
 
         listLogs(user.getId().toString(), host.getId().toString(), "?order=asc", user)
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data[*].id").value(contains(older.getId().toString(), newer.getId().toString())));
+                .andExpect(
+                        jsonPath("$.data[*].id")
+                                .value(
+                                        contains(
+                                                older.getId().toString(),
+                                                newer.getId().toString())));
     }
 
     @Test
@@ -204,7 +215,12 @@ class EventLogListTest extends TestcontainersConfig {
 
         listLogs(user.getId().toString(), host.getId().toString(), "?order=sideways", user)
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data[*].id").value(contains(newer.getId().toString(), older.getId().toString())));
+                .andExpect(
+                        jsonPath("$.data[*].id")
+                                .value(
+                                        contains(
+                                                newer.getId().toString(),
+                                                older.getId().toString())));
     }
 
     @Test
@@ -216,7 +232,12 @@ class EventLogListTest extends TestcontainersConfig {
 
         listLogs(user.getId().toString(), host.getId().toString(), "?order=ASC", user)
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data[*].id").value(contains(older.getId().toString(), newer.getId().toString())));
+                .andExpect(
+                        jsonPath("$.data[*].id")
+                                .value(
+                                        contains(
+                                                older.getId().toString(),
+                                                newer.getId().toString())));
     }
 
     @Test
@@ -263,7 +284,8 @@ class EventLogListTest extends TestcontainersConfig {
                 .andExpect(jsonPath("$.data[*].id").value(contains(event.getId().toString())));
 
         assertReadEventOnCallerHost(user, 2);
-        assertThat(hostRepository.findById(callerHost.getId()).orElseThrow().getStatus()).isEqualTo(HostStatus.BANNED);
+        assertThat(hostRepository.findById(callerHost.getId()).orElseThrow().getStatus())
+                .isEqualTo(HostStatus.BANNED);
     }
 
     @Test
@@ -271,8 +293,10 @@ class EventLogListTest extends TestcontainersConfig {
         JUser user = createUser("jdoe", UserRole.GUEST);
         JHost host = createHost(user, HOST_IP);
 
-        listLogs(user.getId().toString(), host.getId().toString(), "", user).andExpect(status().isOk());
-        listLogs(user.getId().toString(), host.getId().toString(), "", user).andExpect(status().isOk());
+        listLogs(user.getId().toString(), host.getId().toString(), "", user)
+                .andExpect(status().isOk());
+        listLogs(user.getId().toString(), host.getId().toString(), "", user)
+                .andExpect(status().isOk());
 
         assertThat(hostRepository.count()).isEqualTo(2);
         assertThat(eventLogRepository.count()).isEqualTo(2);
@@ -309,10 +333,13 @@ class EventLogListTest extends TestcontainersConfig {
         JUser user = createUser("jdoe", UserRole.GUEST);
         JHost host = createHost(user, HOST_IP);
 
-        perform(getLogs(user.getId().toString(), host.getId().toString(), ""),
-                jwtTokenProvider.generateToken(user.getId().toString(), null, CLIENT_IP))
+        perform(
+                        getLogs(user.getId().toString(), host.getId().toString(), ""),
+                        jwtTokenProvider.generateToken(user.getId().toString(), null, CLIENT_IP))
                 .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.message").value("Insufficient privileges to access this resource"));
+                .andExpect(
+                        jsonPath("$.message")
+                                .value("Insufficient privileges to access this resource"));
 
         assertNothingRecorded();
     }
@@ -426,8 +453,10 @@ class EventLogListTest extends TestcontainersConfig {
         JUser user = createUser("jdoe", UserRole.GUEST);
         JHost host = createHost(user, HOST_IP);
 
-        perform(getLogs(user.getId().toString(), host.getId().toString(), "")
-                .accept(MediaType.TEXT_PLAIN), tokenFor(user))
+        perform(
+                        getLogs(user.getId().toString(), host.getId().toString(), "")
+                                .accept(MediaType.TEXT_PLAIN),
+                        tokenFor(user))
                 .andExpect(status().isNotAcceptable())
                 .andExpect(jsonPath("$.message").value("Not acceptable."));
 
@@ -443,7 +472,9 @@ class EventLogListTest extends TestcontainersConfig {
 
     @Test
     void invalidTokenIsUnauthorized() throws Exception {
-        perform(getLogs(UUID.randomUUID().toString(), UUID.randomUUID().toString(), ""), "not-a-jwt")
+        perform(
+                        getLogs(UUID.randomUUID().toString(), UUID.randomUUID().toString(), ""),
+                        "not-a-jwt")
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.message").value("Authentication required."));
     }
@@ -453,10 +484,14 @@ class EventLogListTest extends TestcontainersConfig {
         JUser user = createUser("jdoe", UserRole.GUEST);
         JHost host = createHost(user, HOST_IP);
 
-        perform(getLogs(user.getId().toString(), host.getId().toString(), ""),
-                jwtTokenProvider.generateToken(user.getId().toString(), "GUEST", "198.51.100.9"))
+        perform(
+                        getLogs(user.getId().toString(), host.getId().toString(), ""),
+                        jwtTokenProvider.generateToken(
+                                user.getId().toString(), "GUEST", "198.51.100.9"))
                 .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.message").value("Cannot access this resource from the current IP address."));
+                .andExpect(
+                        jsonPath("$.message")
+                                .value("Cannot access this resource from the current IP address."));
 
         assertNothingRecorded();
     }
@@ -478,7 +513,9 @@ class EventLogListTest extends TestcontainersConfig {
         JUser user = createUser("jdoe", UserRole.GUEST);
         JHost host = createHost(user, HOST_IP);
 
-        perform(post("/users/{userId}/hosts/{hostId}/logs", user.getId(), host.getId()), tokenFor(user))
+        perform(
+                        post("/users/{userId}/hosts/{hostId}/logs", user.getId(), host.getId()),
+                        tokenFor(user))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.message").value("Insufficient privileges."));
 
@@ -497,15 +534,16 @@ class EventLogListTest extends TestcontainersConfig {
     }
 
     private void assertNothingRecorded() {
-        assertThat(hostRepository.findAll()).allSatisfy(
-                host -> assertThat(host.getLastSeenAt()).isEqualTo(LAST_SEEN));
+        assertThat(hostRepository.findAll())
+                .allSatisfy(host -> assertThat(host.getLastSeenAt()).isEqualTo(LAST_SEEN));
         assertThat(eventLogRepository.count()).isZero();
     }
 
     private void assertReadEventOnCallerHost(JUser caller, long totalEvents) {
-        JHost callerHost = hostRepository
-                .findByUserIdAndIpAddress(caller.getId(), InetAddress.ofLiteral(CLIENT_IP))
-                .orElseThrow();
+        JHost callerHost =
+                hostRepository
+                        .findByUserIdAndIpAddress(caller.getId(), InetAddress.ofLiteral(CLIENT_IP))
+                        .orElseThrow();
         assertThat(eventLogRepository.count()).isEqualTo(totalEvents);
         assertThat(eventLogRepository.findAll())
                 .filteredOn(event -> READ_EVENT.equals(event.getDescription()))
@@ -518,55 +556,61 @@ class EventLogListTest extends TestcontainersConfig {
     }
 
     private JUser createUser(String username, UserRole role) {
-        return userRepository.saveAndFlush(JUser.builder()
-                .username(username)
-                .password("hash")
-                .firstName("John")
-                .lastName("Doe")
-                .email(username + "@example.com")
-                .verified(true)
-                .role(role)
-                .build());
+        return userRepository.saveAndFlush(
+                JUser.builder()
+                        .username(username)
+                        .password("hash")
+                        .firstName("John")
+                        .lastName("Doe")
+                        .email(username + "@example.com")
+                        .verified(true)
+                        .role(role)
+                        .build());
     }
 
     private JHost createHost(JUser user, String ipAddress) {
-        return hostRepository.saveAndFlush(JHost.builder()
-                .user(user)
-                .ipAddress(InetAddress.ofLiteral(ipAddress))
-                .lastSeenAt(LAST_SEEN)
-                .build());
+        return hostRepository.saveAndFlush(
+                JHost.builder()
+                        .user(user)
+                        .ipAddress(InetAddress.ofLiteral(ipAddress))
+                        .lastSeenAt(LAST_SEEN)
+                        .build());
     }
 
     private JEventLog createEvent(JHost host, EventLogSeverity severity, String description) {
-        return eventLogRepository.saveAndFlush(JEventLog.builder()
-                .host(host)
-                .userAgent("Seeded/1.0")
-                .severity(severity)
-                .description(description)
-                .build());
+        return eventLogRepository.saveAndFlush(
+                JEventLog.builder()
+                        .host(host)
+                        .userAgent("Seeded/1.0")
+                        .severity(severity)
+                        .description(description)
+                        .build());
     }
 
     private String tokenFor(JUser user) {
-        return jwtTokenProvider.generateToken(user.getId().toString(), user.getRole().name(), CLIENT_IP);
+        return jwtTokenProvider.generateToken(
+                user.getId().toString(), user.getRole().name(), CLIENT_IP);
     }
 
     private MockHttpServletRequestBuilder getLogs(String userId, String hostId, String query) {
         return get("/users/" + userId + "/hosts/" + hostId + "/logs" + query);
     }
 
-    private ResultActions listLogs(String userId, String hostId, String query, JUser caller) throws Exception {
+    private ResultActions listLogs(String userId, String hostId, String query, JUser caller)
+            throws Exception {
         return perform(getLogs(userId, hostId, query), tokenFor(caller));
     }
 
-    private ResultActions perform(MockHttpServletRequestBuilder builder, String token) throws Exception {
-        return mockMvc.perform(builder
-                .header(HttpHeaders.USER_AGENT, USER_AGENT)
-                .with(request -> {
-                    request.setRemoteAddr(CLIENT_IP);
-                    if (token != null) {
-                        request.addHeader(HttpHeaders.AUTHORIZATION, "Bearer " + token);
-                    }
-                    return request;
-                }));
+    private ResultActions perform(MockHttpServletRequestBuilder builder, String token)
+            throws Exception {
+        return mockMvc.perform(
+                builder.header(HttpHeaders.USER_AGENT, USER_AGENT)
+                        .with(request -> {
+                            request.setRemoteAddr(CLIENT_IP);
+                            if (token != null) {
+                                request.addHeader(HttpHeaders.AUTHORIZATION, "Bearer " + token);
+                            }
+                            return request;
+                        }));
     }
 }

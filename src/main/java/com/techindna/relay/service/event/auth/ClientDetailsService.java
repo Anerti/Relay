@@ -16,6 +16,7 @@ public class ClientDetailsService {
 
     public ClientDetails clientDetails(HttpServletRequest request) {
         String ipAddress = clientDataConfig.ipAddress(request);
-        return new ClientDetails(ipAddress, clientDataConfig.userAgent(request), geoIpService.lookup(ipAddress));
+        return new ClientDetails(
+                ipAddress, clientDataConfig.userAgent(request), geoIpService.lookup(ipAddress));
     }
 }

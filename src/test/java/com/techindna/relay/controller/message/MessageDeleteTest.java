@@ -43,23 +43,17 @@ class MessageDeleteTest extends TestcontainersConfig {
     private static final String CLIENT_IP = "203.0.113.7";
     private static final String USER_AGENT = "RelayTest/1.0";
 
-    @Autowired
-    private MockMvc mockMvc;
+    @Autowired private MockMvc mockMvc;
 
-    @Autowired
-    private UserRepository userRepository;
+    @Autowired private UserRepository userRepository;
 
-    @Autowired
-    private MessageRepository messageRepository;
+    @Autowired private MessageRepository messageRepository;
 
-    @Autowired
-    private HostRepository hostRepository;
+    @Autowired private HostRepository hostRepository;
 
-    @Autowired
-    private EventLogRepository eventLogRepository;
+    @Autowired private EventLogRepository eventLogRepository;
 
-    @Autowired
-    private JwtTokenProvider jwtTokenProvider;
+    @Autowired private JwtTokenProvider jwtTokenProvider;
 
     @BeforeEach
     void clean() {
@@ -94,13 +88,17 @@ class MessageDeleteTest extends TestcontainersConfig {
         deleteMessage(message.getId().toString(), tokenFor(caller))
                 .andExpect(status().isNoContent());
 
-        JHost host = hostRepository.findByUserAndIpAddress(caller, InetAddress.ofLiteral(CLIENT_IP)).orElseThrow();
+        JHost host =
+                hostRepository
+                        .findByUserAndIpAddress(caller, InetAddress.ofLiteral(CLIENT_IP))
+                        .orElseThrow();
         assertThat(hostRepository.count()).isOne();
         assertThat(eventLogRepository.count()).isOne();
         JEventLog event = eventLogRepository.findAll().getFirst();
         assertThat(event.getHost().getId()).isEqualTo(host.getId());
         assertThat(event.getSeverity()).isEqualTo(EventLogSeverity.INFO);
-        assertThat(event.getDescription()).isEqualTo("[MESSAGE]: Message " + message.getId() + " deleted");
+        assertThat(event.getDescription())
+                .isEqualTo("[MESSAGE]: Message " + message.getId() + " deleted");
         assertThat(event.getUserAgent()).isEqualTo(USER_AGENT);
     }
 
@@ -111,8 +109,7 @@ class MessageDeleteTest extends TestcontainersConfig {
         JMessage first = createMessage(caller, other, "One");
         JMessage second = createMessage(caller, other, "Two");
 
-        deleteMessage(first.getId().toString(), tokenFor(caller))
-                .andExpect(status().isNoContent());
+        deleteMessage(first.getId().toString(), tokenFor(caller)).andExpect(status().isNoContent());
         deleteMessage(second.getId().toString(), tokenFor(caller))
                 .andExpect(status().isNoContent());
 
@@ -143,7 +140,8 @@ class MessageDeleteTest extends TestcontainersConfig {
         messageRepository.saveAndFlush(message);
 
         assertMessageNotFound(message.getId().toString(), tokenFor(caller));
-        assertThat(messageRepository.findById(message.getId()).orElseThrow().getDeletedAt()).isEqualTo(deletedAt);
+        assertThat(messageRepository.findById(message.getId()).orElseThrow().getDeletedAt())
+                .isEqualTo(deletedAt);
     }
 
     @Test
@@ -158,8 +156,11 @@ class MessageDeleteTest extends TestcontainersConfig {
     @Test
     void otherUsersMessageIsNotFound() throws Exception {
         JUser caller = createUser("jdoe", UserRole.GUEST);
-        JMessage message = createMessage(
-                createUser("alice", UserRole.GUEST), createUser("bob", UserRole.GUEST), "Hi Bob");
+        JMessage message =
+                createMessage(
+                        createUser("alice", UserRole.GUEST),
+                        createUser("bob", UserRole.GUEST),
+                        "Hi Bob");
 
         assertMessageNotFound(message.getId().toString(), tokenFor(caller));
         assertNotDeleted(message);
@@ -168,8 +169,11 @@ class MessageDeleteTest extends TestcontainersConfig {
     @Test
     void superuserCannotDeleteGuestMessage() throws Exception {
         JUser superuser = createUser("admin", UserRole.SUPERUSER);
-        JMessage message = createMessage(
-                createUser("jdoe", UserRole.GUEST), createUser("alice", UserRole.GUEST), "Hi Alice");
+        JMessage message =
+                createMessage(
+                        createUser("jdoe", UserRole.GUEST),
+                        createUser("alice", UserRole.GUEST),
+                        "Hi Alice");
 
         assertMessageNotFound(message.getId().toString(), tokenFor(superuser));
         assertNotDeleted(message);
@@ -235,7 +239,12 @@ class MessageDeleteTest extends TestcontainersConfig {
         deleteMessage(deleted.getId().toString(), tokenFor(caller))
                 .andExpect(status().isNoContent());
 
-        perform(get("/users/{callerId}/messages/users/{userId}", caller.getId(), other.getId()), tokenFor(caller))
+        perform(
+                        get(
+                                "/users/{callerId}/messages/users/{userId}",
+                                caller.getId(),
+                                other.getId()),
+                        tokenFor(caller))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data", hasSize(1)))
                 .andExpect(jsonPath("$.data[0].id").value(kept.getId().toString()));
@@ -251,7 +260,8 @@ class MessageDeleteTest extends TestcontainersConfig {
         deleteMessage(message.getId().toString(), tokenFor(caller))
                 .andExpect(status().isNoContent());
 
-        assertThat(messageRepository.findById(message.getId()).orElseThrow().getDeletedAt()).isNotNull();
+        assertThat(messageRepository.findById(message.getId()).orElseThrow().getDeletedAt())
+                .isNotNull();
     }
 
     @Test
@@ -259,11 +269,13 @@ class MessageDeleteTest extends TestcontainersConfig {
         JUser caller = createUser("jdoe", UserRole.GUEST);
         JMessage message = createMessage(caller, createUser("alice", UserRole.GUEST), "Hi Alice");
 
-        deleteMessage(message.getId().toString(),
-                jwtTokenProvider.generateToken(caller.getId().toString(), null, CLIENT_IP))
+        deleteMessage(
+                        message.getId().toString(),
+                        jwtTokenProvider.generateToken(caller.getId().toString(), null, CLIENT_IP))
                 .andExpect(status().isNoContent());
 
-        assertThat(messageRepository.findById(message.getId()).orElseThrow().getDeletedAt()).isNotNull();
+        assertThat(messageRepository.findById(message.getId()).orElseThrow().getDeletedAt())
+                .isNotNull();
     }
 
     @Test
@@ -275,7 +287,9 @@ class MessageDeleteTest extends TestcontainersConfig {
 
         deleteMessage(message.getId().toString(), tokenFor(caller))
                 .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.message").value("This account is locked and cannot delete messages."));
+                .andExpect(
+                        jsonPath("$.message")
+                                .value("This account is locked and cannot delete messages."));
 
         assertBlockedDeleteLogged(caller, "[MESSAGE]: Delete failed due to locked account");
         assertNotDeleted(message);
@@ -285,15 +299,21 @@ class MessageDeleteTest extends TestcontainersConfig {
     void bannedHostIsForbidden() throws Exception {
         JUser caller = createUser("jdoe", UserRole.GUEST);
         JMessage message = createMessage(caller, createUser("alice", UserRole.GUEST), "Hi Alice");
-        hostRepository.saveAndFlush(JHost.builder()
-                .user(caller)
-                .ipAddress(InetAddress.ofLiteral(CLIENT_IP))
-                .status(HostStatus.BANNED)
-                .build());
+        hostRepository.saveAndFlush(
+                JHost.builder()
+                        .user(caller)
+                        .ipAddress(InetAddress.ofLiteral(CLIENT_IP))
+                        .status(HostStatus.BANNED)
+                        .build());
 
         deleteMessage(message.getId().toString(), tokenFor(caller))
                 .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.message").value("Host " + CLIENT_IP + " is banned from accessing this account"));
+                .andExpect(
+                        jsonPath("$.message")
+                                .value(
+                                        "Host "
+                                                + CLIENT_IP
+                                                + " is banned from accessing this account"));
 
         assertBlockedDeleteLogged(caller, "[MESSAGE]: Delete failed due to banned host");
         assertNotDeleted(message);
@@ -330,10 +350,14 @@ class MessageDeleteTest extends TestcontainersConfig {
         JUser caller = createUser("jdoe", UserRole.GUEST);
         JMessage message = createMessage(caller, createUser("alice", UserRole.GUEST), "Hi Alice");
 
-        deleteMessage(message.getId().toString(),
-                jwtTokenProvider.generateToken(caller.getId().toString(), "GUEST", "198.51.100.1"))
+        deleteMessage(
+                        message.getId().toString(),
+                        jwtTokenProvider.generateToken(
+                                caller.getId().toString(), "GUEST", "198.51.100.1"))
                 .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.message").value("Cannot access this resource from the current IP address."));
+                .andExpect(
+                        jsonPath("$.message")
+                                .value("Cannot access this resource from the current IP address."));
 
         assertNothingRecorded();
         assertNotDeleted(message);
@@ -373,7 +397,10 @@ class MessageDeleteTest extends TestcontainersConfig {
     }
 
     private void assertBlockedDeleteLogged(JUser caller, String description) {
-        JHost host = hostRepository.findByUserAndIpAddress(caller, InetAddress.ofLiteral(CLIENT_IP)).orElseThrow();
+        JHost host =
+                hostRepository
+                        .findByUserAndIpAddress(caller, InetAddress.ofLiteral(CLIENT_IP))
+                        .orElseThrow();
         assertThat(eventLogRepository.count()).isOne();
         JEventLog event = eventLogRepository.findAll().getFirst();
         assertThat(event.getHost().getId()).isEqualTo(host.getId());
@@ -382,7 +409,8 @@ class MessageDeleteTest extends TestcontainersConfig {
     }
 
     private void assertNotDeleted(JMessage message) {
-        assertThat(messageRepository.findById(message.getId()).orElseThrow().getDeletedAt()).isNull();
+        assertThat(messageRepository.findById(message.getId()).orElseThrow().getDeletedAt())
+                .isNull();
     }
 
     private void assertNothingRecorded() {
@@ -391,36 +419,40 @@ class MessageDeleteTest extends TestcontainersConfig {
     }
 
     private JUser createUser(String username, UserRole role) {
-        return userRepository.saveAndFlush(JUser.builder()
-                .username(username)
-                .password("hash")
-                .firstName("John")
-                .lastName("Doe")
-                .email(username + "@example.com")
-                .verified(true)
-                .role(role)
-                .build());
+        return userRepository.saveAndFlush(
+                JUser.builder()
+                        .username(username)
+                        .password("hash")
+                        .firstName("John")
+                        .lastName("Doe")
+                        .email(username + "@example.com")
+                        .verified(true)
+                        .role(role)
+                        .build());
     }
 
     private JMessage createMessage(JUser sender, JUser receiver, String content) {
-        return messageRepository.saveAndFlush(JMessage.builder()
-                .senderId(sender.getId())
-                .receiver(receiver)
-                .content(content)
-                .build());
+        return messageRepository.saveAndFlush(
+                JMessage.builder()
+                        .senderId(sender.getId())
+                        .receiver(receiver)
+                        .content(content)
+                        .build());
     }
 
     private String tokenFor(JUser user) {
-        return jwtTokenProvider.generateToken(user.getId().toString(), user.getRole().name(), CLIENT_IP);
+        return jwtTokenProvider.generateToken(
+                user.getId().toString(), user.getRole().name(), CLIENT_IP);
     }
 
     private ResultActions deleteMessage(String messageId, String token) throws Exception {
         return perform(delete("/messages/{messageId}", messageId), token);
     }
 
-    private ResultActions perform(MockHttpServletRequestBuilder builder, String token) throws Exception {
-        return mockMvc.perform(builder
-                .with(request -> {
+    private ResultActions perform(MockHttpServletRequestBuilder builder, String token)
+            throws Exception {
+        return mockMvc.perform(
+                builder.with(request -> {
                     request.setRemoteAddr(CLIENT_IP);
                     request.addHeader(HttpHeaders.USER_AGENT, USER_AGENT);
                     if (token != null) {

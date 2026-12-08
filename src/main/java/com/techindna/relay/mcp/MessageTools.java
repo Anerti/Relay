@@ -27,30 +27,45 @@ public class MessageTools {
 
     private final MessageService messageService;
 
-    @Tool(description = "List the direct messages an account exchanged with another user,"
-            + " by default the caller's own account.")
+    @Tool(
+            description =
+                    "List the direct messages an account exchanged with another user,"
+                            + " by default the caller's own account.")
     public PageResponse<Message> listMessages(
             @ToolParam(required = false, description = ACCOUNT) String callerId,
-            @ToolParam(description = "Id of the other user in the conversation, not the account") String userId,
+            @ToolParam(description = "Id of the other user in the conversation, not the account")
+                    String userId,
             @ToolParam(required = false, description = OLDEST_FIRST) String order,
             @ToolParam(required = false, description = PAGE) Integer page,
             @ToolParam(required = false, description = SIZE) Integer size) {
-        return call(() -> messageService.listMessages(
-                accountOf("callerId", callerId), uuidOf("userId", userId), order, pageOf(page), sizeOf(size),
-                caller(), request()));
+        return call(() ->
+                messageService.listMessages(
+                        accountOf("callerId", callerId),
+                        uuidOf("userId", userId),
+                        order,
+                        pageOf(page),
+                        sizeOf(size),
+                        caller(),
+                        request()));
     }
 
     @Tool(description = "Send a direct message from the caller to another user.")
     public Message sendMessage(
             @ToolParam(description = "Id of the user who receives the message") String userId,
-            @ToolParam(description = "Text of the message, at most 4000 characters") String content) {
-        return call(() -> messageService.sendMessage(
-                uuidOf("userId", userId), new SendMessageInput(content), caller(), request()));
+            @ToolParam(description = "Text of the message, at most 4000 characters")
+                    String content) {
+        return call(() ->
+                messageService.sendMessage(
+                        uuidOf("userId", userId),
+                        new SendMessageInput(content),
+                        caller(),
+                        request()));
     }
 
     @Tool(description = "Delete a direct message the caller sent.")
     public String deleteMessage(
-            @ToolParam(description = "Id of the message the caller sent, from listMessages") String messageId) {
+            @ToolParam(description = "Id of the message the caller sent, from listMessages")
+                    String messageId) {
         return call(() -> {
             messageService.deleteMessage(uuidOf("messageId", messageId), caller(), request());
             return "Message deleted";

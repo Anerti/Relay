@@ -19,12 +19,12 @@ public class ConversationMapper {
                 conversation.getUpdatedAt());
     }
 
-    public PageResponse<Conversation> toPageResponse(Page<JConversation> conversations, int page, int size) {
+    public PageResponse<Conversation> toPageResponse(
+            Page<JConversation> conversations, int page, int size) {
         List<Conversation> data = conversations.getContent().stream().map(this::toDomain).toList();
 
         return new PageResponse<>(
                 data.isEmpty() ? null : data,
-                new Meta(page, size, conversations.getTotalElements())
-        );
+                new Meta(page, size, conversations.getTotalElements()));
     }
 }

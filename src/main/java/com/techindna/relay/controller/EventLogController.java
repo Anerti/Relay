@@ -31,7 +31,8 @@ public class EventLogController {
             @RequestParam(defaultValue = "20") int size,
             Authentication authentication,
             HttpServletRequest request) {
-        return eventLogService.listEventLogs(userId, hostId, order, page, size, authentication, request);
+        return eventLogService.listEventLogs(
+                userId, hostId, order, page, size, authentication, request);
     }
 
     @GetMapping(value = "/{logId}", produces = MediaType.APPLICATION_JSON_VALUE)

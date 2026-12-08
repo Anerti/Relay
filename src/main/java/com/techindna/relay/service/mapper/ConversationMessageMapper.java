@@ -23,11 +23,10 @@ public class ConversationMessageMapper {
 
     public PageResponse<ConversationMessage> toPageResponse(
             Page<JConversationMessage> messages, int page, int size) {
-        List<ConversationMessage> data = messages.getContent().stream().map(this::toDomain).toList();
+        List<ConversationMessage> data =
+                messages.getContent().stream().map(this::toDomain).toList();
 
         return new PageResponse<>(
-                data.isEmpty() ? null : data,
-                new Meta(page, size, messages.getTotalElements())
-        );
+                data.isEmpty() ? null : data, new Meta(page, size, messages.getTotalElements()));
     }
 }

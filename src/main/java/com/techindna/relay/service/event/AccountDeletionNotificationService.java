@@ -23,20 +23,24 @@ public class AccountDeletionNotificationService {
     private final ClientDataConfig clientDataConfig;
 
     public void sendAccountDeletionNotification(JUser user, HttpServletRequest request) {
-        AccountDeletionEmail model = new AccountDeletionEmail(
-                user.getFirstName(),
-                clientDataConfig.ipAddress(request),
-                clientDataConfig.userAgent(request),
-                DateTimeFormatter.ISO_INSTANT.format(Instant.now().truncatedTo(ChronoUnit.SECONDS)));
+        AccountDeletionEmail model =
+                new AccountDeletionEmail(
+                        user.getFirstName(),
+                        clientDataConfig.ipAddress(request),
+                        clientDataConfig.userAgent(request),
+                        DateTimeFormatter.ISO_INSTANT.format(
+                                Instant.now().truncatedTo(ChronoUnit.SECONDS)));
 
         try {
-            emailService.sendMail(new EmailDetails(
-                    EmailTemplate.ACCOUNT_DELETION_NOTIFICATION,
-                    user.getEmail(),
-                    "Your account was deleted",
-                    model));
+            emailService.sendMail(
+                    new EmailDetails(
+                            EmailTemplate.ACCOUNT_DELETION_NOTIFICATION,
+                            user.getEmail(),
+                            "Your account was deleted",
+                            model));
         } catch (MailException e) {
-            throw new InternalServerErrorException("Failed to send account-deletion notification email", e);
+            throw new InternalServerErrorException(
+                    "Failed to send account-deletion notification email", e);
         }
     }
 }

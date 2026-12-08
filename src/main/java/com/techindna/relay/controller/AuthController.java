@@ -77,7 +77,9 @@ public class AuthController {
             consumes = MediaType.APPLICATION_JSON_VALUE,
             produces = MediaType.APPLICATION_JSON_VALUE)
     public MessageBody changePassword(
-            @RequestBody ChangePasswordInput input, Authentication authentication, HttpServletRequest request) {
+            @RequestBody ChangePasswordInput input,
+            Authentication authentication,
+            HttpServletRequest request) {
         return changePasswordService.changePassword(input, authentication, request);
     }
 
@@ -87,12 +89,15 @@ public class AuthController {
             produces = MediaType.APPLICATION_JSON_VALUE)
     @ResponseStatus(HttpStatus.ACCEPTED)
     public MessageBody changeEmail(
-            @RequestBody ChangeEmailInput input, Authentication authentication, HttpServletRequest request) {
+            @RequestBody ChangeEmailInput input,
+            Authentication authentication,
+            HttpServletRequest request) {
         return changeEmailService.changeEmail(input, authentication, request);
     }
 
     @GetMapping("/verify/{token}")
-    public ModelAndView showVerificationConfirmation(@PathVariable String token, HttpServletResponse response) {
+    public ModelAndView showVerificationConfirmation(
+            @PathVariable String token, HttpServletResponse response) {
         response.setHeader(HttpHeaders.CACHE_CONTROL, "no-store");
         response.setHeader("Referrer-Policy", "no-referrer");
 
@@ -101,13 +106,17 @@ public class AuthController {
                 Map.of("token", token, "flow", verificationService.confirmationFlow(token)));
     }
 
-    @PostMapping(value = "/mfa/confirm/register/{token}", produces = MediaType.APPLICATION_JSON_VALUE)
-    public VerifyRegistrationResponse confirmRegistration(@PathVariable String token, HttpServletRequest request) {
+    @PostMapping(
+            value = "/mfa/confirm/register/{token}",
+            produces = MediaType.APPLICATION_JSON_VALUE)
+    public VerifyRegistrationResponse confirmRegistration(
+            @PathVariable String token, HttpServletRequest request) {
         return verificationService.confirmRegistration(token, request);
     }
 
     @PostMapping(value = "/mfa/confirm/login/{token}", produces = MediaType.APPLICATION_JSON_VALUE)
-    public VerifyRegistrationResponse confirmLogin(@PathVariable String token, HttpServletRequest request) {
+    public VerifyRegistrationResponse confirmLogin(
+            @PathVariable String token, HttpServletRequest request) {
         return verificationService.confirmLogin(token, request);
     }
 
@@ -116,7 +125,9 @@ public class AuthController {
         return verificationService.confirmUnlock(token, request);
     }
 
-    @PostMapping(value = "/mfa/confirm/change-email/{token}", produces = MediaType.APPLICATION_JSON_VALUE)
+    @PostMapping(
+            value = "/mfa/confirm/change-email/{token}",
+            produces = MediaType.APPLICATION_JSON_VALUE)
     public MessageBody confirmEmailChange(@PathVariable String token, HttpServletRequest request) {
         return verificationService.confirmEmailChange(token, request);
     }

@@ -47,26 +47,19 @@ class ConversationListTest extends TestcontainersConfig {
     private static final String READ_EVENT = "[CONVERSATION]: Conversations read";
     private static final Instant NOW = Instant.now().truncatedTo(ChronoUnit.SECONDS);
 
-    @Autowired
-    private MockMvc mockMvc;
+    @Autowired private MockMvc mockMvc;
 
-    @Autowired
-    private UserRepository userRepository;
+    @Autowired private UserRepository userRepository;
 
-    @Autowired
-    private ConversationRepository conversationRepository;
+    @Autowired private ConversationRepository conversationRepository;
 
-    @Autowired
-    private ConversationMessageRepository conversationMessageRepository;
+    @Autowired private ConversationMessageRepository conversationMessageRepository;
 
-    @Autowired
-    private HostRepository hostRepository;
+    @Autowired private HostRepository hostRepository;
 
-    @Autowired
-    private EventLogRepository eventLogRepository;
+    @Autowired private EventLogRepository eventLogRepository;
 
-    @Autowired
-    private JwtTokenProvider jwtTokenProvider;
+    @Autowired private JwtTokenProvider jwtTokenProvider;
 
     @BeforeEach
     void clean() {
@@ -85,7 +78,12 @@ class ConversationListTest extends TestcontainersConfig {
 
         listConversations(caller.getId().toString(), "", caller)
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data[*].id").value(contains(newer.getId().toString(), older.getId().toString())))
+                .andExpect(
+                        jsonPath("$.data[*].id")
+                                .value(
+                                        contains(
+                                                newer.getId().toString(),
+                                                older.getId().toString())))
                 .andExpect(jsonPath("$.data[0].title").value("Gradle build fails"))
                 .andExpect(jsonPath("$.data[0].createdAt").isNotEmpty())
                 .andExpect(jsonPath("$.data[0].updatedAt").value(nullValue()))
@@ -111,11 +109,8 @@ class ConversationListTest extends TestcontainersConfig {
     @Test
     void renamedConversationShowsUpdatedAt() throws Exception {
         JUser caller = createUser("jdoe", UserRole.GUEST, true);
-        conversationRepository.saveAndFlush(JConversation.builder()
-                .user(caller)
-                .title("Trip planning")
-                .updatedAt(NOW)
-                .build());
+        conversationRepository.saveAndFlush(
+                JConversation.builder().user(caller).title("Trip planning").updatedAt(NOW).build());
 
         listConversations(caller.getId().toString(), "", caller)
                 .andExpect(status().isOk())
@@ -157,8 +152,12 @@ class ConversationListTest extends TestcontainersConfig {
 
         listConversations(caller.getId().toString(), "?order=asc", caller)
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data[*].id")
-                        .value(contains(older.getId().toString(), newer.getId().toString())));
+                .andExpect(
+                        jsonPath("$.data[*].id")
+                                .value(
+                                        contains(
+                                                older.getId().toString(),
+                                                newer.getId().toString())));
     }
 
     @Test
@@ -169,8 +168,12 @@ class ConversationListTest extends TestcontainersConfig {
 
         listConversations(caller.getId().toString(), "?order=sideways", caller)
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data[*].id")
-                        .value(contains(newer.getId().toString(), older.getId().toString())));
+                .andExpect(
+                        jsonPath("$.data[*].id")
+                                .value(
+                                        contains(
+                                                newer.getId().toString(),
+                                                older.getId().toString())));
     }
 
     @Test
@@ -192,7 +195,8 @@ class ConversationListTest extends TestcontainersConfig {
 
         listConversationsSearching(caller.getId().toString(), "days in", caller)
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data[*].id").value(contains(conversation.getId().toString())));
+                .andExpect(
+                        jsonPath("$.data[*].id").value(contains(conversation.getId().toString())));
     }
 
     @Test
@@ -204,8 +208,12 @@ class ConversationListTest extends TestcontainersConfig {
 
         listConversations(caller.getId().toString(), "?search=lisbon", caller)
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data[*].id")
-                        .value(contains(newer.getId().toString(), older.getId().toString())))
+                .andExpect(
+                        jsonPath("$.data[*].id")
+                                .value(
+                                        contains(
+                                                newer.getId().toString(),
+                                                older.getId().toString())))
                 .andExpect(jsonPath("$.meta.total").value(2));
 
         listConversations(caller.getId().toString(), "?search=lisbon&page=2&size=1", caller)
@@ -292,8 +300,10 @@ class ConversationListTest extends TestcontainersConfig {
 
         listConversationsSearching(caller.getId().toString(), "lisbon%", caller)
                 .andExpect(status().isUnprocessableEntity())
-                .andExpect(jsonPath("$.message").value(
-                        "Search may only contain letters, digits, dot, @, underscore, hyphen, space, and éèê"));
+                .andExpect(
+                        jsonPath("$.message")
+                                .value(
+                                        "Search may only contain letters, digits, dot, @, underscore, hyphen, space, and éèê"));
 
         assertNothingRecorded();
     }
@@ -302,11 +312,16 @@ class ConversationListTest extends TestcontainersConfig {
     void invalidSearchIsRejectedBeforePagination() throws Exception {
         JUser caller = createUser("jdoe", UserRole.GUEST, true);
 
-        perform(get("/users/{userId}/conversations", caller.getId())
-                .param("search", "lisbon%").param("page", "0"), tokenFor(caller))
+        perform(
+                        get("/users/{userId}/conversations", caller.getId())
+                                .param("search", "lisbon%")
+                                .param("page", "0"),
+                        tokenFor(caller))
                 .andExpect(status().isUnprocessableEntity())
-                .andExpect(jsonPath("$.message").value(
-                        "Search may only contain letters, digits, dot, @, underscore, hyphen, space, and éèê"));
+                .andExpect(
+                        jsonPath("$.message")
+                                .value(
+                                        "Search may only contain letters, digits, dot, @, underscore, hyphen, space, and éèê"));
 
         assertNothingRecorded();
     }
@@ -318,7 +333,10 @@ class ConversationListTest extends TestcontainersConfig {
 
         listConversations(caller.getId().toString(), "", caller).andExpect(status().isOk());
 
-        JHost host = hostRepository.findByUserAndIpAddress(caller, InetAddress.ofLiteral(CLIENT_IP)).orElseThrow();
+        JHost host =
+                hostRepository
+                        .findByUserAndIpAddress(caller, InetAddress.ofLiteral(CLIENT_IP))
+                        .orElseThrow();
         assertThat(hostRepository.count()).isOne();
         assertThat(eventLogRepository.count()).isOne();
         JEventLog event = eventLogRepository.findAll().getFirst();
@@ -346,7 +364,8 @@ class ConversationListTest extends TestcontainersConfig {
 
         listConversations(caller.getId().toString(), "", caller)
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data[*].id").value(contains(conversation.getId().toString())));
+                .andExpect(
+                        jsonPath("$.data[*].id").value(contains(conversation.getId().toString())));
     }
 
     @Test
@@ -357,7 +376,8 @@ class ConversationListTest extends TestcontainersConfig {
 
         listConversations(guest.getId().toString(), "", caller)
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data[*].id").value(contains(conversation.getId().toString())))
+                .andExpect(
+                        jsonPath("$.data[*].id").value(contains(conversation.getId().toString())))
                 .andExpect(jsonPath("$.meta.total").value(1));
     }
 
@@ -423,10 +443,13 @@ class ConversationListTest extends TestcontainersConfig {
     void tokenWithoutRoleIsForbidden() throws Exception {
         JUser caller = createUser("jdoe", UserRole.GUEST, true);
 
-        perform(get("/users/{userId}/conversations", caller.getId()),
-                jwtTokenProvider.generateToken(caller.getId().toString(), null, CLIENT_IP))
+        perform(
+                        get("/users/{userId}/conversations", caller.getId()),
+                        jwtTokenProvider.generateToken(caller.getId().toString(), null, CLIENT_IP))
                 .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.message").value("Insufficient privileges to access this resource"));
+                .andExpect(
+                        jsonPath("$.message")
+                                .value("Insufficient privileges to access this resource"));
 
         assertNothingRecorded();
     }
@@ -448,8 +471,9 @@ class ConversationListTest extends TestcontainersConfig {
 
         listConversations(caller.getId().toString(), "", caller)
                 .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.message")
-                        .value("This account is locked and cannot list conversations."));
+                .andExpect(
+                        jsonPath("$.message")
+                                .value("This account is locked and cannot list conversations."));
 
         assertBlockedListLogged(caller, "[CONVERSATION]: Operation failed due to locked account");
     }
@@ -462,22 +486,28 @@ class ConversationListTest extends TestcontainersConfig {
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.message").value("Account has not been verified"));
 
-        assertBlockedListLogged(caller, "[CONVERSATION]: Operation failed due to unverified account");
+        assertBlockedListLogged(
+                caller, "[CONVERSATION]: Operation failed due to unverified account");
     }
 
     @Test
     void bannedHostIsForbidden() throws Exception {
         JUser caller = createUser("jdoe", UserRole.GUEST, true);
-        hostRepository.saveAndFlush(JHost.builder()
-                .user(caller)
-                .ipAddress(InetAddress.ofLiteral(CLIENT_IP))
-                .status(HostStatus.BANNED)
-                .build());
+        hostRepository.saveAndFlush(
+                JHost.builder()
+                        .user(caller)
+                        .ipAddress(InetAddress.ofLiteral(CLIENT_IP))
+                        .status(HostStatus.BANNED)
+                        .build());
 
         listConversations(caller.getId().toString(), "", caller)
                 .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.message")
-                        .value("Host " + CLIENT_IP + " is banned from accessing this account"));
+                .andExpect(
+                        jsonPath("$.message")
+                                .value(
+                                        "Host "
+                                                + CLIENT_IP
+                                                + " is banned from accessing this account"));
 
         assertBlockedListLogged(caller, "[CONVERSATION]: Operation failed due to banned host");
     }
@@ -530,7 +560,10 @@ class ConversationListTest extends TestcontainersConfig {
     void acceptWithoutJsonIsNotAcceptable() throws Exception {
         JUser caller = createUser("jdoe", UserRole.GUEST, true);
 
-        perform(get("/users/{userId}/conversations", caller.getId()).accept(MediaType.TEXT_PLAIN), tokenFor(caller))
+        perform(
+                        get("/users/{userId}/conversations", caller.getId())
+                                .accept(MediaType.TEXT_PLAIN),
+                        tokenFor(caller))
                 .andExpect(status().isNotAcceptable())
                 .andExpect(jsonPath("$.message").value("Not acceptable."));
 
@@ -556,11 +589,14 @@ class ConversationListTest extends TestcontainersConfig {
     void tokenFromAnotherIpIsForbidden() throws Exception {
         JUser caller = createUser("jdoe", UserRole.GUEST, true);
 
-        perform(get("/users/{userId}/conversations", caller.getId()),
-                jwtTokenProvider.generateToken(caller.getId().toString(), "GUEST", "198.51.100.1"))
+        perform(
+                        get("/users/{userId}/conversations", caller.getId()),
+                        jwtTokenProvider.generateToken(
+                                caller.getId().toString(), "GUEST", "198.51.100.1"))
                 .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.message")
-                        .value("Cannot access this resource from the current IP address."));
+                .andExpect(
+                        jsonPath("$.message")
+                                .value("Cannot access this resource from the current IP address."));
 
         assertNothingRecorded();
     }
@@ -593,7 +629,10 @@ class ConversationListTest extends TestcontainersConfig {
     }
 
     private void assertBlockedListLogged(JUser caller, String description) {
-        JHost host = hostRepository.findByUserAndIpAddress(caller, InetAddress.ofLiteral(CLIENT_IP)).orElseThrow();
+        JHost host =
+                hostRepository
+                        .findByUserAndIpAddress(caller, InetAddress.ofLiteral(CLIENT_IP))
+                        .orElseThrow();
         assertThat(eventLogRepository.count()).isOne();
         JEventLog event = eventLogRepository.findAll().getFirst();
         assertThat(event.getHost().getId()).isEqualTo(host.getId());
@@ -608,39 +647,44 @@ class ConversationListTest extends TestcontainersConfig {
     }
 
     private JUser createUser(String username, UserRole role, boolean verified) {
-        return userRepository.saveAndFlush(JUser.builder()
-                .username(username)
-                .password("hash")
-                .firstName("John")
-                .lastName("Doe")
-                .email(username + "@example.com")
-                .verified(verified)
-                .role(role)
-                .build());
+        return userRepository.saveAndFlush(
+                JUser.builder()
+                        .username(username)
+                        .password("hash")
+                        .firstName("John")
+                        .lastName("Doe")
+                        .email(username + "@example.com")
+                        .verified(verified)
+                        .role(role)
+                        .build());
     }
 
     private JConversation createConversation(JUser user, String title) {
-        return conversationRepository.saveAndFlush(JConversation.builder()
-                .user(user)
-                .title(title)
-                .build());
+        return conversationRepository.saveAndFlush(
+                JConversation.builder().user(user).title(title).build());
     }
 
     private String tokenFor(JUser user) {
-        return jwtTokenProvider.generateToken(user.getId().toString(), user.getRole().name(), CLIENT_IP);
+        return jwtTokenProvider.generateToken(
+                user.getId().toString(), user.getRole().name(), CLIENT_IP);
     }
 
-    private ResultActions listConversations(String userId, String query, JUser caller) throws Exception {
+    private ResultActions listConversations(String userId, String query, JUser caller)
+            throws Exception {
         return perform(get("/users/" + userId + "/conversations" + query), tokenFor(caller));
     }
 
-    private ResultActions listConversationsSearching(String userId, String search, JUser caller) throws Exception {
-        return perform(get("/users/" + userId + "/conversations").param("search", search), tokenFor(caller));
+    private ResultActions listConversationsSearching(String userId, String search, JUser caller)
+            throws Exception {
+        return perform(
+                get("/users/" + userId + "/conversations").param("search", search),
+                tokenFor(caller));
     }
 
-    private ResultActions perform(MockHttpServletRequestBuilder builder, String token) throws Exception {
-        return mockMvc.perform(builder
-                .with(request -> {
+    private ResultActions perform(MockHttpServletRequestBuilder builder, String token)
+            throws Exception {
+        return mockMvc.perform(
+                builder.with(request -> {
                     request.setRemoteAddr(CLIENT_IP);
                     request.addHeader(HttpHeaders.USER_AGENT, USER_AGENT);
                     if (token != null) {

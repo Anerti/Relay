@@ -12,7 +12,8 @@ public class HostValidator {
         return switch (input.status()) {
             case "authorized" -> HostStatus.AUTHORIZED;
             case "banned" -> HostStatus.BANNED;
-            case null, default -> throw new UnprocessableContentException("status must be authorized or banned");
+            case null, default ->
+                    throw new UnprocessableContentException("status must be authorized or banned");
         };
     }
 }

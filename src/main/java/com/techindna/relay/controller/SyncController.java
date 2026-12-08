@@ -10,5 +10,4 @@ public class SyncController {
     public String syn() {
         return "syn-ack";
     }
-
 }

@@ -60,7 +60,8 @@ public class VerificationEmailService {
                 request);
     }
 
-    public void sendChangeEmailVerification(JUser user, String newEmail, HttpServletRequest request) {
+    public void sendChangeEmailVerification(
+            JUser user, String newEmail, HttpServletRequest request) {
         sendVerification(
                 user,
                 newEmail,
@@ -76,8 +77,9 @@ public class VerificationEmailService {
             case REGISTER -> sendRegistrationVerification(user, request);
             case LOGIN -> sendLoginVerification(user, request);
             case UNLOCK_ACCOUNT -> sendUnlockAccountVerification(user, request);
-            case CHANGE_EMAIL -> sendChangeEmailVerification(
-                    user, verificationTokenService.findPendingEmail(user.getId()), request);
+            case CHANGE_EMAIL ->
+                    sendChangeEmailVerification(
+                            user, verificationTokenService.findPendingEmail(user.getId()), request);
             case CHANGE_PASSWORD ->
                     throw new IllegalStateException("Unsupported verification flow: " + flow);
         }
@@ -92,21 +94,22 @@ public class VerificationEmailService {
             String subject,
             HttpServletRequest request) {
         ClientDetails client = clientDetailsService.clientDetails(request);
-        String token = flow == VerificationFlow.CHANGE_EMAIL
-                ? verificationTokenService.createForEmailChange(user.getId(), recipient)
-                : verificationTokenService.createForUser(user.getId(), flow);
-        VerificationEmail model = new VerificationEmail(
-                user.getFirstName(),
-                user.getLastName(),
-                user.getUsername(),
-                recipient,
-                DateTimeFormatter.ISO_INSTANT.format(time.truncatedTo(ChronoUnit.SECONDS)),
-                baseUrl.replaceAll("/+$", "") + "/auth/verify/" + token,
-                client);
+        String token =
+                flow == VerificationFlow.CHANGE_EMAIL
+                        ? verificationTokenService.createForEmailChange(user.getId(), recipient)
+                        : verificationTokenService.createForUser(user.getId(), flow);
+        VerificationEmail model =
+                new VerificationEmail(
+                        user.getFirstName(),
+                        user.getLastName(),
+                        user.getUsername(),
+                        recipient,
+                        DateTimeFormatter.ISO_INSTANT.format(time.truncatedTo(ChronoUnit.SECONDS)),
+                        baseUrl.replaceAll("/+$", "") + "/auth/verify/" + token,
+                        client);
 
         try {
-            emailService.sendMail(
-                    new EmailDetails(template, recipient, subject, model));
+            emailService.sendMail(new EmailDetails(template, recipient, subject, model));
         } catch (RuntimeException e) {
             try {
                 verificationTokenService.delete(user.getId(), flow, token);

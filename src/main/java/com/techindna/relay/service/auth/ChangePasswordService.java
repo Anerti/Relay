@@ -36,30 +36,47 @@ public class ChangePasswordService {
             ChangePasswordInput input, Authentication authentication, HttpServletRequest request) {
         authValidator.validateChangePassword(input);
 
-        JUser user = userRepository.findById(UUID.fromString(authentication.getName()))
-                .orElseThrow(() -> new UnauthorizedException(INVALID_CREDENTIALS_MESSAGE));
+        JUser user =
+                userRepository
+                        .findById(UUID.fromString(authentication.getName()))
+                        .orElseThrow(() -> new UnauthorizedException(INVALID_CREDENTIALS_MESSAGE));
 
         JHost host = hostEventService.recordHost(user, request);
 
         if (!passwordEncoder.matches(input.oldPassword(), user.getPassword())) {
             hostEventService.logEvent(
-                    host, EventLogSeverity.MEDIUM, "[PASSWORD]: Operation failed due to invalid credentials", request);
+                    host,
+                    EventLogSeverity.MEDIUM,
+                    "[PASSWORD]: Operation failed due to invalid credentials",
+                    request);
             throw new UnauthorizedException(INVALID_CREDENTIALS_MESSAGE);
         }
 
-        hostEventService.rejectLockedAccount(user, host, EventLogSeverity.MEDIUM,
+        hostEventService.rejectLockedAccount(
+                user,
+                host,
+                EventLogSeverity.MEDIUM,
                 "[PASSWORD]: Operation failed due to locked account",
-                "This account is locked and cannot change its password.", request);
-        hostEventService.rejectUnverifiedAccount(user, host, EventLogSeverity.MEDIUM,
+                "This account is locked and cannot change its password.",
+                request);
+        hostEventService.rejectUnverifiedAccount(
+                user,
+                host,
+                EventLogSeverity.MEDIUM,
                 "[PASSWORD]: Operation failed due to unverified account",
-                "Account has not been verified", request);
-        hostEventService.rejectBannedHost(host, EventLogSeverity.MEDIUM,
-                "[PASSWORD]: Operation failed due to banned host", request);
+                "Account has not been verified",
+                request);
+        hostEventService.rejectBannedHost(
+                host,
+                EventLogSeverity.MEDIUM,
+                "[PASSWORD]: Operation failed due to banned host",
+                request);
 
         user.setPassword(passwordEncoder.encode(input.newPassword()));
         userRepository.saveAndFlush(user);
 
-        hostEventService.logEvent(host, EventLogSeverity.INFO, "[PASSWORD]: Password changed", request);
+        hostEventService.logEvent(
+                host, EventLogSeverity.INFO, "[PASSWORD]: Password changed", request);
 
         passwordChangeNotificationService.sendPasswordChangeNotification(user, request);
 

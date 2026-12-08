@@ -47,29 +47,21 @@ class AuthConfirmLoginTest extends TestcontainersConfig {
     private static final String CONFIRM_IP = "198.51.100.7";
     private static final String INVALID_TOKEN = "Invalid or expired token";
 
-    @Autowired
-    private MockMvc mockMvc;
+    @Autowired private MockMvc mockMvc;
 
-    @Autowired
-    private UserRepository userRepository;
+    @Autowired private UserRepository userRepository;
 
-    @Autowired
-    private HostRepository hostRepository;
+    @Autowired private HostRepository hostRepository;
 
-    @Autowired
-    private EventLogRepository eventLogRepository;
+    @Autowired private EventLogRepository eventLogRepository;
 
-    @Autowired
-    private StringRedisTemplate redis;
+    @Autowired private StringRedisTemplate redis;
 
-    @Autowired
-    private VerificationTokenService verificationTokenService;
+    @Autowired private VerificationTokenService verificationTokenService;
 
-    @Autowired
-    private JwtTokenProvider jwtTokenProvider;
+    @Autowired private JwtTokenProvider jwtTokenProvider;
 
-    @Autowired
-    private PasswordEncoder passwordEncoder;
+    @Autowired private PasswordEncoder passwordEncoder;
 
     @BeforeEach
     void clean() {
@@ -84,28 +76,36 @@ class AuthConfirmLoginTest extends TestcontainersConfig {
         JUser user = createUser(true, UserStatus.ACTIVE);
         String token = verificationTokenService.createForUser(user.getId(), VerificationFlow.LOGIN);
 
-        String body = confirm(token, CONFIRM_IP)
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.user.id").value(user.getId().toString()))
-                .andExpect(jsonPath("$.user.username").value("jdoe"))
-                .andExpect(jsonPath("$.user.firstName").value("John"))
-                .andExpect(jsonPath("$.user.lastName").value("Doe"))
-                .andExpect(jsonPath("$.user.email").value("jdoe@example.com"))
-                .andExpect(jsonPath("$.user.role").value("guest"))
-                .andExpect(jsonPath("$.user.userStatus").value("active"))
-                .andExpect(jsonPath("$.user.createdAt").isNotEmpty())
-                .andExpect(jsonPath("$.user", not(hasKey("verified"))))
-                .andExpect(jsonPath("$.user", not(hasKey("password"))))
-                .andReturn().getResponse().getContentAsString();
+        String body =
+                confirm(token, CONFIRM_IP)
+                        .andExpect(status().isOk())
+                        .andExpect(jsonPath("$.user.id").value(user.getId().toString()))
+                        .andExpect(jsonPath("$.user.username").value("jdoe"))
+                        .andExpect(jsonPath("$.user.firstName").value("John"))
+                        .andExpect(jsonPath("$.user.lastName").value("Doe"))
+                        .andExpect(jsonPath("$.user.email").value("jdoe@example.com"))
+                        .andExpect(jsonPath("$.user.role").value("guest"))
+                        .andExpect(jsonPath("$.user.userStatus").value("active"))
+                        .andExpect(jsonPath("$.user.createdAt").isNotEmpty())
+                        .andExpect(jsonPath("$.user", not(hasKey("verified"))))
+                        .andExpect(jsonPath("$.user", not(hasKey("password"))))
+                        .andReturn()
+                        .getResponse()
+                        .getContentAsString();
 
-        Claims claims = jwtTokenProvider.validateToken(new ObjectMapper().readTree(body).get("token").asString());
+        Claims claims =
+                jwtTokenProvider.validateToken(
+                        new ObjectMapper().readTree(body).get("token").asString());
         assertThat(claims.getSubject()).isEqualTo(user.getId().toString());
         assertThat(claims.get("role", String.class)).isEqualTo("GUEST");
         assertThat(claims.get("ip_address", String.class)).isEqualTo(CONFIRM_IP);
 
         assertThat(redis.keys(TOKEN_PREFIX + "*")).isEmpty();
 
-        JHost host = hostRepository.findByUserAndIpAddress(user, InetAddress.ofLiteral(CONFIRM_IP)).orElseThrow();
+        JHost host =
+                hostRepository
+                        .findByUserAndIpAddress(user, InetAddress.ofLiteral(CONFIRM_IP))
+                        .orElseThrow();
         JEventLog event = eventLogRepository.findAll().getFirst();
         assertThat(event.getHost().getId()).isEqualTo(host.getId());
         assertThat(event.getSeverity()).isEqualTo(EventLogSeverity.INFO);
@@ -161,7 +161,8 @@ class AuthConfirmLoginTest extends TestcontainersConfig {
     @Test
     void registerTokenIsUnauthorizedAndConsumed() throws Exception {
         JUser user = createUser(true, UserStatus.ACTIVE);
-        String token = verificationTokenService.createForUser(user.getId(), VerificationFlow.REGISTER);
+        String token =
+                verificationTokenService.createForUser(user.getId(), VerificationFlow.REGISTER);
 
         assertUnauthorized(token);
         assertThat(redis.keys(TOKEN_PREFIX + "*")).isEmpty();
@@ -184,8 +185,10 @@ class AuthConfirmLoginTest extends TestcontainersConfig {
 
         confirm(token, CONFIRM_IP)
                 .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.message").value(
-                        "Account is locked. Please request account access restoration to continue."));
+                .andExpect(
+                        jsonPath("$.message")
+                                .value(
+                                        "Account is locked. Please request account access restoration to continue."));
 
         assertThat(redis.keys(TOKEN_PREFIX + "*")).isEmpty();
         assertThat(hostRepository.count()).isOne();
@@ -215,7 +218,9 @@ class AuthConfirmLoginTest extends TestcontainersConfig {
 
         confirm(token, CONFIRM_IP)
                 .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.message").value("Verify your email address before signing in."));
+                .andExpect(
+                        jsonPath("$.message")
+                                .value("Verify your email address before signing in."));
 
         assertThat(redis.keys(TOKEN_PREFIX + "*")).isEmpty();
         assertThat(hostRepository.count()).isOne();
@@ -225,17 +230,22 @@ class AuthConfirmLoginTest extends TestcontainersConfig {
     @Test
     void bannedHostIsForbiddenAndTokenIsConsumed() throws Exception {
         JUser user = createUser(true, UserStatus.ACTIVE);
-        hostRepository.saveAndFlush(JHost.builder()
-                .user(user)
-                .ipAddress(InetAddress.ofLiteral(CONFIRM_IP))
-                .status(HostStatus.BANNED)
-                .build());
+        hostRepository.saveAndFlush(
+                JHost.builder()
+                        .user(user)
+                        .ipAddress(InetAddress.ofLiteral(CONFIRM_IP))
+                        .status(HostStatus.BANNED)
+                        .build());
         String token = verificationTokenService.createForUser(user.getId(), VerificationFlow.LOGIN);
 
         confirm(token, CONFIRM_IP)
                 .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.message").value(
-                        "Host " + CONFIRM_IP + " is banned from accessing this account"));
+                .andExpect(
+                        jsonPath("$.message")
+                                .value(
+                                        "Host "
+                                                + CONFIRM_IP
+                                                + " is banned from accessing this account"));
 
         assertThat(redis.keys(TOKEN_PREFIX + "*")).isEmpty();
         assertThat(hostRepository.findAll().getFirst().getStatus()).isEqualTo(HostStatus.BANNED);
@@ -253,12 +263,13 @@ class AuthConfirmLoginTest extends TestcontainersConfig {
         JUser user = createUser(true, UserStatus.ACTIVE);
         String token = verificationTokenService.createForUser(user.getId(), VerificationFlow.LOGIN);
 
-        mockMvc.perform(post("/auth/mfa/confirm/login/{token}", token)
-                        .with(request -> {
-                            request.setRemoteAddr(CONFIRM_IP);
-                            return request;
-                        })
-                        .accept(MediaType.TEXT_PLAIN))
+        mockMvc.perform(
+                        post("/auth/mfa/confirm/login/{token}", token)
+                                .with(request -> {
+                                    request.setRemoteAddr(CONFIRM_IP);
+                                    return request;
+                                })
+                                .accept(MediaType.TEXT_PLAIN))
                 .andExpect(status().isNotAcceptable())
                 .andExpect(jsonPath("$.message").value("Not acceptable."));
 
@@ -280,38 +291,43 @@ class AuthConfirmLoginTest extends TestcontainersConfig {
     }
 
     private ResultActions confirm(String token, String ipAddress) throws Exception {
-        return mockMvc.perform(post("/auth/mfa/confirm/login/{token}", token)
-                .with(request -> {
-                    request.setRemoteAddr(ipAddress);
-                    return request;
-                })
-                .header(HttpHeaders.USER_AGENT, "AuthConfirmLoginTest")
-                .contentType(MediaType.APPLICATION_FORM_URLENCODED));
+        return mockMvc.perform(
+                post("/auth/mfa/confirm/login/{token}", token)
+                        .with(request -> {
+                            request.setRemoteAddr(ipAddress);
+                            return request;
+                        })
+                        .header(HttpHeaders.USER_AGENT, "AuthConfirmLoginTest")
+                        .contentType(MediaType.APPLICATION_FORM_URLENCODED));
     }
 
     private String loginAndGetToken() throws Exception {
-        mockMvc.perform(post("/auth/login")
-                        .with(request -> {
-                            request.setRemoteAddr(LOGIN_IP);
-                            return request;
-                        })
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {"username": "jdoe", "password": "%s"}
-                                """.formatted(PASSWORD)))
+        mockMvc.perform(
+                        post("/auth/login")
+                                .with(request -> {
+                                    request.setRemoteAddr(LOGIN_IP);
+                                    return request;
+                                })
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(
+                                        """
+                                        {"username": "jdoe", "password": "%s"}
+                                        """
+                                                .formatted(PASSWORD)))
                 .andExpect(status().isAccepted());
         return redis.keys(TOKEN_PREFIX + "*").iterator().next().substring(TOKEN_PREFIX.length());
     }
 
     private JUser createUser(boolean verified, UserStatus status) {
-        return userRepository.saveAndFlush(JUser.builder()
-                .username("jdoe")
-                .password(passwordEncoder.encode(PASSWORD))
-                .firstName("John")
-                .lastName("Doe")
-                .email("jdoe@example.com")
-                .verified(verified)
-                .status(status)
-                .build());
+        return userRepository.saveAndFlush(
+                JUser.builder()
+                        .username("jdoe")
+                        .password(passwordEncoder.encode(PASSWORD))
+                        .firstName("John")
+                        .lastName("Doe")
+                        .email("jdoe@example.com")
+                        .verified(verified)
+                        .status(status)
+                        .build());
     }
 }

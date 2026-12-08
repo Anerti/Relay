@@ -27,7 +27,8 @@ public class GlobalExceptionHandler {
         return buildResponse(status, message, HttpHeaders.EMPTY);
     }
 
-    private ResponseEntity<ErrorBody> buildResponse(HttpStatus status, String message, HttpHeaders headers) {
+    private ResponseEntity<ErrorBody> buildResponse(
+            HttpStatus status, String message, HttpHeaders headers) {
         return ResponseEntity.status(status)
                 .headers(headers)
                 .contentType(MediaType.APPLICATION_JSON)
@@ -66,20 +67,19 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(TypeMismatchException.class)
     public ResponseEntity<ErrorBody> handleTypeMismatch(TypeMismatchException ex) {
-        return buildResponse(HttpStatus.BAD_REQUEST,
-                "Invalid parameter: " + ex.getPropertyName());
+        return buildResponse(HttpStatus.BAD_REQUEST, "Invalid parameter: " + ex.getPropertyName());
     }
 
     @ExceptionHandler(MissingPathVariableException.class)
     public ResponseEntity<ErrorBody> handleMissingPathVariable(MissingPathVariableException ex) {
-        return buildResponse(HttpStatus.BAD_REQUEST,
+        return buildResponse(
+                HttpStatus.BAD_REQUEST,
                 "Missing or invalid path variable: " + ex.getVariableName());
     }
 
     @ExceptionHandler(HttpMessageNotReadableException.class)
     public ResponseEntity<ErrorBody> handleHttpMessageNotReadable() {
-        return buildResponse(HttpStatus.BAD_REQUEST,
-                "Request body is missing or malformed.");
+        return buildResponse(HttpStatus.BAD_REQUEST, "Request body is missing or malformed.");
     }
 
     @ExceptionHandler(HttpMediaTypeNotSupportedException.class)
@@ -93,7 +93,8 @@ public class GlobalExceptionHandler {
     }
 
     @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
-    public ResponseEntity<ErrorBody> handleMethodNotAllowed(HttpRequestMethodNotSupportedException ex) {
+    public ResponseEntity<ErrorBody> handleMethodNotAllowed(
+            HttpRequestMethodNotSupportedException ex) {
         return buildResponse(HttpStatus.METHOD_NOT_ALLOWED, "Method not allowed.", ex.getHeaders());
     }
 
@@ -120,7 +121,7 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ErrorBody> handleGeneral(Exception ex) {
         log.error("Unhandled exception", ex);
-        return buildResponse(HttpStatus.INTERNAL_SERVER_ERROR,
-                "Something went wrong, please try again later");
+        return buildResponse(
+                HttpStatus.INTERNAL_SERVER_ERROR, "Something went wrong, please try again later");
     }
 }

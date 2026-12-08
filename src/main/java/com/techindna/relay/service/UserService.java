@@ -46,8 +46,10 @@ public class UserService {
 
     @Transactional(readOnly = true)
     public User getUser(UUID userId, Authentication authentication) {
-        JUser user = userRepository.findById(userId)
-                .orElseThrow(() -> new NotFoundException("User not found"));
+        JUser user =
+                userRepository
+                        .findById(userId)
+                        .orElseThrow(() -> new NotFoundException("User not found"));
 
         RBACRules.authorize(
                 RBACRules.roleOf(authentication),
@@ -60,25 +62,35 @@ public class UserService {
 
     @Transactional(noRollbackFor = ForbiddenException.class)
     public User updateUser(
-            UUID userId, UpdateUserInput input, Authentication authentication, HttpServletRequest request) {
+            UUID userId,
+            UpdateUserInput input,
+            Authentication authentication,
+            HttpServletRequest request) {
         UpdateUserInput update = userValidator.validateUpdate(input);
 
         RBACRules.requireOwner(UUID.fromString(authentication.getName()), userId);
 
-        JUser user = userRepository.findById(userId)
-                .orElseThrow(() -> new NotFoundException("User not found"));
+        JUser user =
+                userRepository
+                        .findById(userId)
+                        .orElseThrow(() -> new NotFoundException("User not found"));
 
-        ABACRules.rejectUnverified(user, ACCOUNT_NOT_VERIFIED_MESSAGE,
-                () -> hostEventService.logEvent(
-                        hostEventService.recordHost(user, request),
-                        EventLogSeverity.MEDIUM,
-                        "[PROFILE]: Update failed due to unverified account",
-                        request));
+        ABACRules.rejectUnverified(
+                user,
+                ACCOUNT_NOT_VERIFIED_MESSAGE,
+                () ->
+                        hostEventService.logEvent(
+                                hostEventService.recordHost(user, request),
+                                EventLogSeverity.MEDIUM,
+                                "[PROFILE]: Update failed due to unverified account",
+                                request));
 
         boolean profileChanged =
                 (update.username() != null && !update.username().equals(user.getUsername()))
-                || (update.firstName() != null && !update.firstName().equals(user.getFirstName()))
-                || (update.lastName() != null && !update.lastName().equals(user.getLastName()));
+                        || (update.firstName() != null
+                                && !update.firstName().equals(user.getFirstName()))
+                        || (update.lastName() != null
+                                && !update.lastName().equals(user.getLastName()));
 
         user.setUsername(update.username() == null ? user.getUsername() : update.username());
         user.setFirstName(update.firstName() == null ? user.getFirstName() : update.firstName());
@@ -109,8 +121,10 @@ public class UserService {
     public void deleteUser(UUID userId, Authentication authentication, HttpServletRequest request) {
         RBACRules.requireOwner(UUID.fromString(authentication.getName()), userId);
 
-        JUser user = userRepository.findById(userId)
-                .orElseThrow(() -> new NotFoundException("User not found"));
+        JUser user =
+                userRepository
+                        .findById(userId)
+                        .orElseThrow(() -> new NotFoundException("User not found"));
 
         userRepository.delete(user);
         userRepository.flush();
@@ -120,26 +134,35 @@ public class UserService {
 
     @Transactional(readOnly = true)
     public PageResponse<User> listUsers(
-            String search, String order, String role, int page, int size, Authentication authentication) {
+            String search,
+            String order,
+            String role,
+            int page,
+            int size,
+            Authentication authentication) {
         if (RBACRules.roleOf(authentication) != UserRole.SUPERUSER) {
             throw new ForbiddenException("Insufficient privileges.");
         }
         dataValidator.validateSearchString(search);
         dataValidator.validatePagination(page, size);
 
-        PageRequest pageable = PageRequest.of(
-                page - 1,
-                size,
-                Sort.by(
-                        "desc".equalsIgnoreCase(order) ?
-                                Sort.Direction.DESC :
-                                Sort.Direction.ASC,
-                        "createdAt", "id"));
+        PageRequest pageable =
+                PageRequest.of(
+                        page - 1,
+                        size,
+                        Sort.by(
+                                "desc".equalsIgnoreCase(order)
+                                        ? Sort.Direction.DESC
+                                        : Sort.Direction.ASC,
+                                "createdAt",
+                                "id"));
 
         return userMapper.toPageResponse(
                 userRepository.findByRoleAndSearch(
                         "superuser".equalsIgnoreCase(role) ? UserRole.SUPERUSER : UserRole.GUEST,
-                        (search == null || search.isBlank()) ? null : search.toLowerCase(Locale.ROOT),
+                        (search == null || search.isBlank())
+                                ? null
+                                : search.toLowerCase(Locale.ROOT),
                         pageable),
                 page,
                 size);

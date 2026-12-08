@@ -58,29 +58,21 @@ class AuthChangeEmailTest extends TestcontainersConfig {
     private static final String NEW_EMAIL = "jdoe.new@example.com";
     private static final String INVALID_CREDENTIALS = "Invalid credentials";
 
-    @Autowired
-    private MockMvc mockMvc;
+    @Autowired private MockMvc mockMvc;
 
-    @Autowired
-    private UserRepository userRepository;
+    @Autowired private UserRepository userRepository;
 
-    @Autowired
-    private HostRepository hostRepository;
+    @Autowired private HostRepository hostRepository;
 
-    @Autowired
-    private EventLogRepository eventLogRepository;
+    @Autowired private EventLogRepository eventLogRepository;
 
-    @Autowired
-    private JwtTokenProvider jwtTokenProvider;
+    @Autowired private JwtTokenProvider jwtTokenProvider;
 
-    @Autowired
-    private PasswordEncoder passwordEncoder;
+    @Autowired private PasswordEncoder passwordEncoder;
 
-    @Autowired
-    private StringRedisTemplate redis;
+    @Autowired private StringRedisTemplate redis;
 
-    @MockitoSpyBean
-    private EmailService emailService;
+    @MockitoSpyBean private EmailService emailService;
 
     @BeforeEach
     void clean() {
@@ -96,25 +88,36 @@ class AuthChangeEmailTest extends TestcontainersConfig {
 
         changeEmail(body(Map.of()), tokenFor(user))
                 .andExpect(status().isAccepted())
-                .andExpect(jsonPath("$.message").value("A verification link has been sent to your new email address"));
+                .andExpect(
+                        jsonPath("$.message")
+                                .value(
+                                        "A verification link has been sent to your new email address"));
 
         String token = singleToken();
-        assertThat(redis.opsForValue().get(TOKEN_PREFIX + token)).isEqualTo("CHANGE_EMAIL:" + user.getId());
+        assertThat(redis.opsForValue().get(TOKEN_PREFIX + token))
+                .isEqualTo("CHANGE_EMAIL:" + user.getId());
         assertThat(redis.opsForValue().get(NEW_EMAIL_PREFIX + token)).isEqualTo(NEW_EMAIL);
-        assertThat(redis.opsForValue().get(PENDING_PREFIX + "CHANGE_EMAIL:" + user.getId())).isEqualTo(token);
-        assertThat(redis.getExpire(NEW_EMAIL_PREFIX + token, TimeUnit.SECONDS)).isPositive().isLessThanOrEqualTo(900);
+        assertThat(redis.opsForValue().get(PENDING_PREFIX + "CHANGE_EMAIL:" + user.getId()))
+                .isEqualTo(token);
+        assertThat(redis.getExpire(NEW_EMAIL_PREFIX + token, TimeUnit.SECONDS))
+                .isPositive()
+                .isLessThanOrEqualTo(900);
         assertThat(reload(user).getEmail()).isEqualTo(EMAIL);
 
         assertThat(latestRecipient()).isEqualTo(NEW_EMAIL);
-        assertThat(latestEmail()).contains(
-                "Confirm your new email address",
-                "switch your account to this address",
-                "http://localhost:8080/auth/verify/" + token,
-                CLIENT_IP,
-                "Lisbon",
-                USER_AGENT);
+        assertThat(latestEmail())
+                .contains(
+                        "Confirm your new email address",
+                        "switch your account to this address",
+                        "http://localhost:8080/auth/verify/" + token,
+                        CLIENT_IP,
+                        "Lisbon",
+                        USER_AGENT);
 
-        JHost host = hostRepository.findByUserAndIpAddress(user, InetAddress.ofLiteral(CLIENT_IP)).orElseThrow();
+        JHost host =
+                hostRepository
+                        .findByUserAndIpAddress(user, InetAddress.ofLiteral(CLIENT_IP))
+                        .orElseThrow();
         assertThat(eventLogRepository.count()).isOne();
         JEventLog event = eventLogRepository.findAll().getFirst();
         assertThat(event.getHost().getId()).isEqualTo(host.getId());
@@ -140,12 +143,14 @@ class AuthChangeEmailTest extends TestcontainersConfig {
         changeEmail(body(Map.of()), tokenFor(user)).andExpect(status().isAccepted());
         String first = singleToken();
 
-        changeEmail(body(Map.of("newEmail", "other@example.com")), tokenFor(user)).andExpect(status().isAccepted());
+        changeEmail(body(Map.of("newEmail", "other@example.com")), tokenFor(user))
+                .andExpect(status().isAccepted());
 
         String second = singleToken();
         assertThat(second).isNotEqualTo(first);
         assertThat(redis.hasKey(NEW_EMAIL_PREFIX + first)).isFalse();
-        assertThat(redis.opsForValue().get(NEW_EMAIL_PREFIX + second)).isEqualTo("other@example.com");
+        assertThat(redis.opsForValue().get(NEW_EMAIL_PREFIX + second))
+                .isEqualTo("other@example.com");
     }
 
     @Test
@@ -156,7 +161,8 @@ class AuthChangeEmailTest extends TestcontainersConfig {
         changeEmail(body(Map.of()), tokenFor(user)).andExpect(status().isAccepted());
 
         assertThat(hostRepository.count()).isOne();
-        assertThat(eventLogRepository.findAll().getFirst().getHost().getId()).isEqualTo(host.getId());
+        assertThat(eventLogRepository.findAll().getFirst().getHost().getId())
+                .isEqualTo(host.getId());
     }
 
     @Test
@@ -185,7 +191,9 @@ class AuthChangeEmailTest extends TestcontainersConfig {
     void tokenWithoutRoleRequestsChange() throws Exception {
         JUser user = createUser("jdoe", EMAIL, true, UserStatus.ACTIVE);
 
-        changeEmail(body(Map.of()), jwtTokenProvider.generateToken(user.getId().toString(), null, CLIENT_IP))
+        changeEmail(
+                        body(Map.of()),
+                        jwtTokenProvider.generateToken(user.getId().toString(), null, CLIENT_IP))
                 .andExpect(status().isAccepted());
 
         assertThat(redis.keys(TOKEN_PREFIX + "*")).hasSize(1);
@@ -208,7 +216,10 @@ class AuthChangeEmailTest extends TestcontainersConfig {
 
         changeEmail(body(Map.of()), tokenFor(user))
                 .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.message").value("This account is locked and cannot change its email address."));
+                .andExpect(
+                        jsonPath("$.message")
+                                .value(
+                                        "This account is locked and cannot change its email address."));
 
         assertBlockedEventLogged(user, "[EMAIL]: Operation failed due to locked account");
     }
@@ -231,7 +242,12 @@ class AuthChangeEmailTest extends TestcontainersConfig {
 
         changeEmail(body(Map.of()), tokenFor(user))
                 .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.message").value("Host " + CLIENT_IP + " is banned from accessing this account"));
+                .andExpect(
+                        jsonPath("$.message")
+                                .value(
+                                        "Host "
+                                                + CLIENT_IP
+                                                + " is banned from accessing this account"));
 
         assertBlockedEventLogged(user, "[EMAIL]: Operation failed due to banned host");
     }
@@ -255,7 +271,9 @@ class AuthChangeEmailTest extends TestcontainersConfig {
 
         changeEmail(body(Map.of("newEmail", " JDoe@Example.com ")), tokenFor(user))
                 .andExpect(status().isUnprocessableContent())
-                .andExpect(jsonPath("$.message").value("New email must differ from the current email"));
+                .andExpect(
+                        jsonPath("$.message")
+                                .value("New email must differ from the current email"));
 
         assertNothingRecorded();
     }
@@ -279,7 +297,10 @@ class AuthChangeEmailTest extends TestcontainersConfig {
 
     @Test
     void tooLongNewEmailIsUnprocessable() throws Exception {
-        assertUnprocessable("newEmail", "a".repeat(89) + "@example.com", "newEmail must not exceed 100 characters");
+        assertUnprocessable(
+                "newEmail",
+                "a".repeat(89) + "@example.com",
+                "newEmail must not exceed 100 characters");
     }
 
     @Test
@@ -294,7 +315,8 @@ class AuthChangeEmailTest extends TestcontainersConfig {
 
     @Test
     void tooLongPasswordIsUnprocessable() throws Exception {
-        assertUnprocessable("password", PASSWORD + "a".repeat(240), "password must not exceed 255 characters");
+        assertUnprocessable(
+                "password", PASSWORD + "a".repeat(240), "password must not exceed 255 characters");
     }
 
     @Test
@@ -312,7 +334,11 @@ class AuthChangeEmailTest extends TestcontainersConfig {
     void wrongContentTypeIsUnsupported() throws Exception {
         JUser user = createUser("jdoe", EMAIL, true, UserStatus.ACTIVE);
 
-        perform(post("/auth/change-email").contentType(MediaType.TEXT_PLAIN).content(body(Map.of())), tokenFor(user))
+        perform(
+                        post("/auth/change-email")
+                                .contentType(MediaType.TEXT_PLAIN)
+                                .content(body(Map.of())),
+                        tokenFor(user))
                 .andExpect(status().isUnsupportedMediaType())
                 .andExpect(jsonPath("$.message").value("Unsupported content type."));
 
@@ -323,11 +349,12 @@ class AuthChangeEmailTest extends TestcontainersConfig {
     void acceptWithoutJsonIsNotAcceptableAndSendsNothing() throws Exception {
         JUser user = createUser("jdoe", EMAIL, true, UserStatus.ACTIVE);
 
-        perform(post("/auth/change-email")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .accept(MediaType.TEXT_PLAIN)
-                        .content(body(Map.of())),
-                tokenFor(user))
+        perform(
+                        post("/auth/change-email")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .accept(MediaType.TEXT_PLAIN)
+                                .content(body(Map.of())),
+                        tokenFor(user))
                 .andExpect(status().isNotAcceptable())
                 .andExpect(jsonPath("$.message").value("Not acceptable."));
 
@@ -360,9 +387,14 @@ class AuthChangeEmailTest extends TestcontainersConfig {
     void tokenFromAnotherIpIsForbidden() throws Exception {
         JUser user = createUser("jdoe", EMAIL, true, UserStatus.ACTIVE);
 
-        changeEmail(body(Map.of()), jwtTokenProvider.generateToken(user.getId().toString(), "GUEST", "198.51.100.1"))
+        changeEmail(
+                        body(Map.of()),
+                        jwtTokenProvider.generateToken(
+                                user.getId().toString(), "GUEST", "198.51.100.1"))
                 .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.message").value("Cannot access this resource from the current IP address."));
+                .andExpect(
+                        jsonPath("$.message")
+                                .value("Cannot access this resource from the current IP address."));
 
         assertNothingRecorded();
     }
@@ -387,7 +419,10 @@ class AuthChangeEmailTest extends TestcontainersConfig {
     }
 
     private void assertBlockedEventLogged(JUser user, String description) {
-        JHost host = hostRepository.findByUserAndIpAddress(user, InetAddress.ofLiteral(CLIENT_IP)).orElseThrow();
+        JHost host =
+                hostRepository
+                        .findByUserAndIpAddress(user, InetAddress.ofLiteral(CLIENT_IP))
+                        .orElseThrow();
         assertThat(eventLogRepository.count()).isOne();
         JEventLog event = eventLogRepository.findAll().getFirst();
         assertThat(event.getHost().getId()).isEqualTo(host.getId());
@@ -410,23 +445,25 @@ class AuthChangeEmailTest extends TestcontainersConfig {
     }
 
     private JUser createUser(String username, String email, boolean verified, UserStatus status) {
-        return userRepository.saveAndFlush(JUser.builder()
-                .username(username)
-                .password(passwordEncoder.encode(PASSWORD))
-                .firstName("John")
-                .lastName("Doe")
-                .email(email)
-                .verified(verified)
-                .status(status)
-                .build());
+        return userRepository.saveAndFlush(
+                JUser.builder()
+                        .username(username)
+                        .password(passwordEncoder.encode(PASSWORD))
+                        .firstName("John")
+                        .lastName("Doe")
+                        .email(email)
+                        .verified(verified)
+                        .status(status)
+                        .build());
     }
 
     private JHost createHost(JUser user, HostStatus status) {
-        return hostRepository.saveAndFlush(JHost.builder()
-                .user(user)
-                .ipAddress(InetAddress.ofLiteral(CLIENT_IP))
-                .status(status)
-                .build());
+        return hostRepository.saveAndFlush(
+                JHost.builder()
+                        .user(user)
+                        .ipAddress(InetAddress.ofLiteral(CLIENT_IP))
+                        .status(status)
+                        .build());
     }
 
     private JUser reload(JUser user) {
@@ -434,33 +471,42 @@ class AuthChangeEmailTest extends TestcontainersConfig {
     }
 
     private String tokenFor(JUser user) {
-        return jwtTokenProvider.generateToken(user.getId().toString(), user.getRole().name(), CLIENT_IP);
+        return jwtTokenProvider.generateToken(
+                user.getId().toString(), user.getRole().name(), CLIENT_IP);
     }
 
     private static String body(Map<String, String> changes) {
-        Map<String, String> fields = new HashMap<>(Map.of("newEmail", NEW_EMAIL, "password", PASSWORD));
+        Map<String, String> fields =
+                new HashMap<>(Map.of("newEmail", NEW_EMAIL, "password", PASSWORD));
         fields.putAll(changes);
         return new ObjectMapper().writeValueAsString(fields);
     }
 
     private ResultActions changeEmail(String body, String token) throws Exception {
-        return perform(post("/auth/change-email").contentType(MediaType.APPLICATION_JSON).content(body), token);
+        return perform(
+                post("/auth/change-email").contentType(MediaType.APPLICATION_JSON).content(body),
+                token);
     }
 
-    private ResultActions perform(MockHttpServletRequestBuilder builder, String token) throws Exception {
-        return mockMvc.perform(builder
-                .header(HttpHeaders.USER_AGENT, USER_AGENT)
-                .with(request -> {
-                    request.setRemoteAddr(CLIENT_IP);
-                    if (token != null) {
-                        request.addHeader(HttpHeaders.AUTHORIZATION, "Bearer " + token);
-                    }
-                    return request;
-                }));
+    private ResultActions perform(MockHttpServletRequestBuilder builder, String token)
+            throws Exception {
+        return mockMvc.perform(
+                builder.header(HttpHeaders.USER_AGENT, USER_AGENT)
+                        .with(request -> {
+                            request.setRemoteAddr(CLIENT_IP);
+                            if (token != null) {
+                                request.addHeader(HttpHeaders.AUTHORIZATION, "Bearer " + token);
+                            }
+                            return request;
+                        }));
     }
 
     private static String latestEmail() {
-        return RestClient.create(mailpitApiUrl()).get().uri("/message/latest").retrieve().body(String.class);
+        return RestClient.create(mailpitApiUrl())
+                .get()
+                .uri("/message/latest")
+                .retrieve()
+                .body(String.class);
     }
 
     private static String latestRecipient() {

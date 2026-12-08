@@ -21,7 +21,8 @@ import org.springframework.web.context.request.ServletRequestAttributes;
 final class ToolSupport {
 
     static final String ACCOUNT = "UUID of the account; leave it out for the caller's own account";
-    static final String OWN_ACCOUNT = "UUID of the caller's own account; leave it out, another account is rejected";
+    static final String OWN_ACCOUNT =
+            "UUID of the caller's own account; leave it out, another account is rejected";
     static final String HOST = "Id of the host, from listHosts";
     static final String PAGE = "Page number starting at 1, default 1";
     static final String SIZE = "Items per page, 1 to 100, default 20";
@@ -38,8 +39,13 @@ final class ToolSupport {
     static <T> T call(Supplier<T> action) {
         try {
             return action.get();
-        } catch (BadRequestException | ConflictException | ForbiddenException | InternalServerErrorException
-                 | NotFoundException | UnauthorizedException | UnprocessableContentException e) {
+        } catch (BadRequestException
+                | ConflictException
+                | ForbiddenException
+                | InternalServerErrorException
+                | NotFoundException
+                | UnauthorizedException
+                | UnprocessableContentException e) {
             throw e;
         } catch (RuntimeException e) {
             log.error("Tool call failed", e);
@@ -76,6 +82,7 @@ final class ToolSupport {
     }
 
     static HttpServletRequest request() {
-        return ((ServletRequestAttributes) RequestContextHolder.currentRequestAttributes()).getRequest();
+        return ((ServletRequestAttributes) RequestContextHolder.currentRequestAttributes())
+                .getRequest();
     }
 }

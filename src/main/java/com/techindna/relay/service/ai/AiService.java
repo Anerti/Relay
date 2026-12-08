@@ -11,7 +11,6 @@ import com.techindna.relay.exception.http.InternalServerErrorException;
 import java.util.List;
 import java.util.Objects;
 import java.util.regex.Pattern;
-
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -33,7 +32,8 @@ public class AiService {
 
     private static final Logger log = LoggerFactory.getLogger(AiService.class);
 
-    private static final String GENERATION_FAILED = "Failed to generate a reply, please try again later";
+    private static final String GENERATION_FAILED =
+            "Failed to generate a reply, please try again later";
     private static final int MAX_TITLE_LENGTH = 100;
     private static final Pattern INVALID_CHARACTERS = Pattern.compile("[\\u0000\\uD800-\\uDFFF]");
 
@@ -59,7 +59,8 @@ public class AiService {
     private String reply(String systemPrompt, List<Turn> history, Object... tools) {
         int recentStart = Math.max(0, history.size() - historySize);
         List<Turn> older = history.subList(0, recentStart);
-        List<Message> messages = aiMessageMapper.toAiMessages(history.subList(recentStart, history.size()));
+        List<Message> messages =
+                aiMessageMapper.toAiMessages(history.subList(recentStart, history.size()));
 
         if (!older.isEmpty()) {
             messages.addFirst(summaryOf(older));
@@ -75,14 +76,16 @@ public class AiService {
 
     private String ask(String systemPrompt, List<Message> messages, Object... tools) {
         try {
-            Generation generation = Objects.requireNonNull(chatClient
-                            .prompt()
-                            .system(systemPrompt)
-                            .messages(messages)
-                            .tools(tools)
-                            .call()
-                            .chatResponse())
-                    .getResult();
+            Generation generation =
+                    Objects.requireNonNull(
+                                    chatClient
+                                            .prompt()
+                                            .system(systemPrompt)
+                                            .messages(messages)
+                                            .tools(tools)
+                                            .call()
+                                            .chatResponse())
+                            .getResult();
             String answer = cleaned(generation.getOutput().getText());
 
             if (!answer.isEmpty() && isComplete(generation)) {

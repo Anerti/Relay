@@ -19,20 +19,28 @@ import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 @SpringBootTest
 class AiServiceToolTest extends TestcontainersConfig {
 
-    @Autowired
-    private AiService aiService;
+    @Autowired private AiService aiService;
 
-    @MockitoSpyBean
-    private ChatModel chatModel;
+    @MockitoSpyBean private ChatModel chatModel;
 
     @Test
     void conversationReplyAttachesTheRelayTools() {
         aiService.generateReply(List.of(new Turn(Issuer.USER, "Which hosts accessed my account?")));
 
-        assertThat(attachedTools()).containsExactlyInAnyOrder(
-                "listUsers", "getUser", "updateUser", "listHosts", "updateHostStatus",
-                "listEventLogs", "getEventLog", "listMessages", "sendMessage", "deleteMessage",
-                "listConversations", "listConversationMessages");
+        assertThat(attachedTools())
+                .containsExactlyInAnyOrder(
+                        "listUsers",
+                        "getUser",
+                        "updateUser",
+                        "listHosts",
+                        "updateHostStatus",
+                        "listEventLogs",
+                        "getEventLog",
+                        "listMessages",
+                        "sendMessage",
+                        "deleteMessage",
+                        "listConversations",
+                        "listConversationMessages");
     }
 
     @Test

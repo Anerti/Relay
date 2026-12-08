@@ -57,9 +57,8 @@ public class UserController {
 
     @DeleteMapping("/{userId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void deleteUser(@PathVariable UUID userId,
-                           Authentication authentication,
-                           HttpServletRequest request) {
+    public void deleteUser(
+            @PathVariable UUID userId, Authentication authentication, HttpServletRequest request) {
         userService.deleteUser(userId, authentication, request);
     }
 }

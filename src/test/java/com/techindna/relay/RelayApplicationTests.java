@@ -8,7 +8,5 @@ import org.springframework.boot.test.context.SpringBootTest;
 class RelayApplicationTests extends TestcontainersConfig {
 
     @Test
-    void contextLoads() {
-    }
-
+    void contextLoads() {}
 }

@@ -21,21 +21,26 @@ public class EmailChangeNotificationService {
     private final EmailService emailService;
     private final ClientDetailsService clientDetailsService;
 
-    public void sendEmailChangeNotification(JUser user, String oldEmail, HttpServletRequest request) {
-        EmailChangeEmail model = new EmailChangeEmail(
-                user.getFirstName(),
-                user.getEmail(),
-                DateTimeFormatter.ISO_INSTANT.format(Instant.now().truncatedTo(ChronoUnit.SECONDS)),
-                clientDetailsService.clientDetails(request));
+    public void sendEmailChangeNotification(
+            JUser user, String oldEmail, HttpServletRequest request) {
+        EmailChangeEmail model =
+                new EmailChangeEmail(
+                        user.getFirstName(),
+                        user.getEmail(),
+                        DateTimeFormatter.ISO_INSTANT.format(
+                                Instant.now().truncatedTo(ChronoUnit.SECONDS)),
+                        clientDetailsService.clientDetails(request));
 
         try {
-            emailService.sendMail(new EmailDetails(
-                    EmailTemplate.EMAIL_CHANGE_NOTIFICATION,
-                    oldEmail,
-                    "Your email address was changed",
-                    model));
+            emailService.sendMail(
+                    new EmailDetails(
+                            EmailTemplate.EMAIL_CHANGE_NOTIFICATION,
+                            oldEmail,
+                            "Your email address was changed",
+                            model));
         } catch (MailException e) {
-            throw new InternalServerErrorException("Failed to send email-change notification email", e);
+            throw new InternalServerErrorException(
+                    "Failed to send email-change notification email", e);
         }
     }
 }

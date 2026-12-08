@@ -36,7 +36,8 @@ public class MessageController {
             @RequestParam(defaultValue = "20") int size,
             Authentication authentication,
             HttpServletRequest request) {
-        return messageService.listMessages(callerId, userId, order, page, size, authentication, request);
+        return messageService.listMessages(
+                callerId, userId, order, page, size, authentication, request);
     }
 
     @PostMapping(
@@ -55,7 +56,9 @@ public class MessageController {
     @DeleteMapping("/messages/{messageId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deleteMessage(
-            @PathVariable UUID messageId, Authentication authentication, HttpServletRequest request) {
+            @PathVariable UUID messageId,
+            Authentication authentication,
+            HttpServletRequest request) {
         messageService.deleteMessage(messageId, authentication, request);
     }
 }

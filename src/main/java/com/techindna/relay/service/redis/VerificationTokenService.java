@@ -24,8 +24,9 @@ public class VerificationTokenService {
         revokePendingToken(userId, flow);
 
         String token = UUID.randomUUID().toString();
-        redisTemplate.opsForValue().set(
-                KEY_PREFIX + token, flow.name() + VALUE_SEPARATOR + userId, TOKEN_TTL);
+        redisTemplate
+                .opsForValue()
+                .set(KEY_PREFIX + token, flow.name() + VALUE_SEPARATOR + userId, TOKEN_TTL);
         redisTemplate.opsForValue().set(pendingKey(flow, userId), token, TOKEN_TTL);
         return token;
     }
@@ -37,7 +38,8 @@ public class VerificationTokenService {
     }
 
     public String findPendingEmail(UUID userId) {
-        String token = redisTemplate.opsForValue().get(pendingKey(VerificationFlow.CHANGE_EMAIL, userId));
+        String token =
+                redisTemplate.opsForValue().get(pendingKey(VerificationFlow.CHANGE_EMAIL, userId));
         return token != null && Boolean.TRUE.equals(redisTemplate.hasKey(KEY_PREFIX + token))
                 ? redisTemplate.opsForValue().get(NEW_EMAIL_PREFIX + token)
                 : null;

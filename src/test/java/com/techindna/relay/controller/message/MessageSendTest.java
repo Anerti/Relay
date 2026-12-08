@@ -45,23 +45,17 @@ class MessageSendTest extends TestcontainersConfig {
     private static final String CONTENT = "Hi Alice, do you have a minute?";
     private static final String USER_AGENT = "RelayTest/1.0";
 
-    @Autowired
-    private MockMvc mockMvc;
+    @Autowired private MockMvc mockMvc;
 
-    @Autowired
-    private UserRepository userRepository;
+    @Autowired private UserRepository userRepository;
 
-    @Autowired
-    private MessageRepository messageRepository;
+    @Autowired private MessageRepository messageRepository;
 
-    @Autowired
-    private HostRepository hostRepository;
+    @Autowired private HostRepository hostRepository;
 
-    @Autowired
-    private EventLogRepository eventLogRepository;
+    @Autowired private EventLogRepository eventLogRepository;
 
-    @Autowired
-    private JwtTokenProvider jwtTokenProvider;
+    @Autowired private JwtTokenProvider jwtTokenProvider;
 
     @BeforeEach
     void clean() {
@@ -107,13 +101,17 @@ class MessageSendTest extends TestcontainersConfig {
         sendMessage(receiver.getId().toString(), body(CONTENT), tokenFor(sender))
                 .andExpect(status().isCreated());
 
-        JHost host = hostRepository.findByUserAndIpAddress(sender, InetAddress.ofLiteral(CLIENT_IP)).orElseThrow();
+        JHost host =
+                hostRepository
+                        .findByUserAndIpAddress(sender, InetAddress.ofLiteral(CLIENT_IP))
+                        .orElseThrow();
         assertThat(hostRepository.count()).isOne();
         assertThat(eventLogRepository.count()).isOne();
         JEventLog event = eventLogRepository.findAll().getFirst();
         assertThat(event.getHost().getId()).isEqualTo(host.getId());
         assertThat(event.getSeverity()).isEqualTo(EventLogSeverity.INFO);
-        assertThat(event.getDescription()).isEqualTo("[MESSAGE]: Message sent to " + receiver.getId());
+        assertThat(event.getDescription())
+                .isEqualTo("[MESSAGE]: Message sent to " + receiver.getId());
         assertThat(event.getUserAgent()).isEqualTo(USER_AGENT);
     }
 
@@ -206,7 +204,9 @@ class MessageSendTest extends TestcontainersConfig {
 
         sendMessage(receiver.getId().toString(), body(CONTENT), tokenFor(sender))
                 .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.message").value("This account is locked and cannot send messages."));
+                .andExpect(
+                        jsonPath("$.message")
+                                .value("This account is locked and cannot send messages."));
 
         assertBlockedSendLogged(sender, "[MESSAGE]: Send failed due to locked account");
     }
@@ -215,15 +215,21 @@ class MessageSendTest extends TestcontainersConfig {
     void bannedHostIsForbidden() throws Exception {
         JUser sender = createUser("jdoe", UserRole.GUEST, true);
         JUser receiver = createUser("alice", UserRole.GUEST, true);
-        hostRepository.saveAndFlush(JHost.builder()
-                .user(sender)
-                .ipAddress(InetAddress.ofLiteral(CLIENT_IP))
-                .status(HostStatus.BANNED)
-                .build());
+        hostRepository.saveAndFlush(
+                JHost.builder()
+                        .user(sender)
+                        .ipAddress(InetAddress.ofLiteral(CLIENT_IP))
+                        .status(HostStatus.BANNED)
+                        .build());
 
         sendMessage(receiver.getId().toString(), body(CONTENT), tokenFor(sender))
                 .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.message").value("Host " + CLIENT_IP + " is banned from accessing this account"));
+                .andExpect(
+                        jsonPath("$.message")
+                                .value(
+                                        "Host "
+                                                + CLIENT_IP
+                                                + " is banned from accessing this account"));
 
         assertBlockedSendLogged(sender, "[MESSAGE]: Send failed due to banned host");
     }
@@ -233,8 +239,10 @@ class MessageSendTest extends TestcontainersConfig {
         JUser sender = createUser("jdoe", UserRole.GUEST, true);
         JUser receiver = createUser("alice", UserRole.GUEST, true);
 
-        sendMessage(receiver.getId().toString(), body(CONTENT),
-                jwtTokenProvider.generateToken(sender.getId().toString(), null, CLIENT_IP))
+        sendMessage(
+                        receiver.getId().toString(),
+                        body(CONTENT),
+                        jwtTokenProvider.generateToken(sender.getId().toString(), null, CLIENT_IP))
                 .andExpect(status().isCreated());
     }
 
@@ -316,8 +324,10 @@ class MessageSendTest extends TestcontainersConfig {
         JUser sender = createUser("jdoe", UserRole.GUEST, true);
         JUser receiver = createUser("alice", UserRole.GUEST, true);
 
-        perform(post("/messages/users/{userId}", receiver.getId()).contentType(MediaType.APPLICATION_JSON),
-                tokenFor(sender))
+        perform(
+                        post("/messages/users/{userId}", receiver.getId())
+                                .contentType(MediaType.APPLICATION_JSON),
+                        tokenFor(sender))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value("Request body is missing or malformed."));
     }
@@ -337,10 +347,11 @@ class MessageSendTest extends TestcontainersConfig {
         JUser sender = createUser("jdoe", UserRole.GUEST, true);
         JUser receiver = createUser("alice", UserRole.GUEST, true);
 
-        perform(post("/messages/users/{userId}", receiver.getId())
-                        .contentType(MediaType.TEXT_PLAIN)
-                        .content(CONTENT),
-                tokenFor(sender))
+        perform(
+                        post("/messages/users/{userId}", receiver.getId())
+                                .contentType(MediaType.TEXT_PLAIN)
+                                .content(CONTENT),
+                        tokenFor(sender))
                 .andExpect(status().isUnsupportedMediaType())
                 .andExpect(jsonPath("$.message").value("Unsupported content type."));
 
@@ -352,11 +363,12 @@ class MessageSendTest extends TestcontainersConfig {
         JUser sender = createUser("jdoe", UserRole.GUEST, true);
         JUser receiver = createUser("alice", UserRole.GUEST, true);
 
-        perform(post("/messages/users/{userId}", receiver.getId())
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .accept(MediaType.TEXT_PLAIN)
-                        .content(body(CONTENT)),
-                tokenFor(sender))
+        perform(
+                        post("/messages/users/{userId}", receiver.getId())
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .accept(MediaType.TEXT_PLAIN)
+                                .content(body(CONTENT)),
+                        tokenFor(sender))
                 .andExpect(status().isNotAcceptable())
                 .andExpect(jsonPath("$.message").value("Not acceptable."));
 
@@ -389,10 +401,15 @@ class MessageSendTest extends TestcontainersConfig {
         JUser sender = createUser("jdoe", UserRole.GUEST, true);
         JUser receiver = createUser("alice", UserRole.GUEST, true);
 
-        sendMessage(receiver.getId().toString(), body(CONTENT),
-                jwtTokenProvider.generateToken(sender.getId().toString(), "GUEST", "198.51.100.1"))
+        sendMessage(
+                        receiver.getId().toString(),
+                        body(CONTENT),
+                        jwtTokenProvider.generateToken(
+                                sender.getId().toString(), "GUEST", "198.51.100.1"))
                 .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.message").value("Cannot access this resource from the current IP address."));
+                .andExpect(
+                        jsonPath("$.message")
+                                .value("Cannot access this resource from the current IP address."));
 
         assertNothingSent();
     }
@@ -402,10 +419,11 @@ class MessageSendTest extends TestcontainersConfig {
         JUser sender = createUser("jdoe", UserRole.GUEST, true);
         JUser receiver = createUser("alice", UserRole.GUEST, true);
 
-        perform(put("/messages/users/{userId}", receiver.getId())
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(body(CONTENT)),
-                tokenFor(sender))
+        perform(
+                        put("/messages/users/{userId}", receiver.getId())
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(body(CONTENT)),
+                        tokenFor(sender))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.message").value("Insufficient privileges."));
     }
@@ -439,7 +457,10 @@ class MessageSendTest extends TestcontainersConfig {
 
     private void assertBlockedSendLogged(JUser sender, String description) {
         assertThat(messageRepository.count()).isZero();
-        JHost host = hostRepository.findByUserAndIpAddress(sender, InetAddress.ofLiteral(CLIENT_IP)).orElseThrow();
+        JHost host =
+                hostRepository
+                        .findByUserAndIpAddress(sender, InetAddress.ofLiteral(CLIENT_IP))
+                        .orElseThrow();
         assertThat(eventLogRepository.count()).isOne();
         JEventLog event = eventLogRepository.findAll().getFirst();
         assertThat(event.getHost().getId()).isEqualTo(host.getId());
@@ -454,19 +475,21 @@ class MessageSendTest extends TestcontainersConfig {
     }
 
     private JUser createUser(String username, UserRole role, boolean verified) {
-        return userRepository.saveAndFlush(JUser.builder()
-                .username(username)
-                .password("hash")
-                .firstName("John")
-                .lastName("Doe")
-                .email(username + "@example.com")
-                .verified(verified)
-                .role(role)
-                .build());
+        return userRepository.saveAndFlush(
+                JUser.builder()
+                        .username(username)
+                        .password("hash")
+                        .firstName("John")
+                        .lastName("Doe")
+                        .email(username + "@example.com")
+                        .verified(verified)
+                        .role(role)
+                        .build());
     }
 
     private String tokenFor(JUser user) {
-        return jwtTokenProvider.generateToken(user.getId().toString(), user.getRole().name(), CLIENT_IP);
+        return jwtTokenProvider.generateToken(
+                user.getId().toString(), user.getRole().name(), CLIENT_IP);
     }
 
     private static String body(String content) {
@@ -474,14 +497,17 @@ class MessageSendTest extends TestcontainersConfig {
     }
 
     private ResultActions sendMessage(String userId, String body, String token) throws Exception {
-        return perform(post("/messages/users/{userId}", userId)
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(body), token);
+        return perform(
+                post("/messages/users/{userId}", userId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body),
+                token);
     }
 
-    private ResultActions perform(MockHttpServletRequestBuilder builder, String token) throws Exception {
-        return mockMvc.perform(builder
-                .with(request -> {
+    private ResultActions perform(MockHttpServletRequestBuilder builder, String token)
+            throws Exception {
+        return mockMvc.perform(
+                builder.with(request -> {
                     request.setRemoteAddr(CLIENT_IP);
                     request.addHeader(HttpHeaders.USER_AGENT, USER_AGENT);
                     if (token != null) {

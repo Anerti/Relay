@@ -42,10 +42,11 @@ public class LoginService {
         String username = dataValidator.normalizeUsername(input.username());
         String email = dataValidator.normalizeEmail(input.email());
 
-        JUser user = (username != null && !username.isBlank()
-                        ? userRepository.findByUsername(username)
-                        : userRepository.findByEmail(email))
-                .orElse(null);
+        JUser user =
+                (username != null && !username.isBlank()
+                                ? userRepository.findByUsername(username)
+                                : userRepository.findByEmail(email))
+                        .orElse(null);
         if (user == null) {
             passwordEncoder.encode(input.password());
             throw new UnauthorizedException(INVALID_CREDENTIALS_MESSAGE);
@@ -59,11 +60,22 @@ public class LoginService {
             throw new UnauthorizedException(INVALID_CREDENTIALS_MESSAGE);
         }
 
-        hostEventService.rejectLockedAccount(user, host, EventLogSeverity.MEDIUM,
-                "[LOGIN FAILED]: account locked", ACCOUNT_LOCKED_MESSAGE, request);
-        hostEventService.rejectUnverifiedAccount(user, host, EventLogSeverity.MEDIUM,
-                "[LOGIN FAILED]: account not verified", ACCOUNT_NOT_VERIFIED_MESSAGE, request);
-        hostEventService.rejectBannedHost(host, EventLogSeverity.MEDIUM, "[LOGIN FAILED]: host banned", request);
+        hostEventService.rejectLockedAccount(
+                user,
+                host,
+                EventLogSeverity.MEDIUM,
+                "[LOGIN FAILED]: account locked",
+                ACCOUNT_LOCKED_MESSAGE,
+                request);
+        hostEventService.rejectUnverifiedAccount(
+                user,
+                host,
+                EventLogSeverity.MEDIUM,
+                "[LOGIN FAILED]: account not verified",
+                ACCOUNT_NOT_VERIFIED_MESSAGE,
+                request);
+        hostEventService.rejectBannedHost(
+                host, EventLogSeverity.MEDIUM, "[LOGIN FAILED]: host banned", request);
 
         hostEventService.logEvent(
                 host, EventLogSeverity.INFO, "[LOGIN]: Verification link requested", request);

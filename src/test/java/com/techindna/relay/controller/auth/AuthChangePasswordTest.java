@@ -57,29 +57,21 @@ class AuthChangePasswordTest extends TestcontainersConfig {
     private static final String NEW_PASSWORD = "N3wSecurePass!";
     private static final String INVALID_CREDENTIALS = "Invalid credentials";
 
-    @Autowired
-    private MockMvc mockMvc;
+    @Autowired private MockMvc mockMvc;
 
-    @Autowired
-    private UserRepository userRepository;
+    @Autowired private UserRepository userRepository;
 
-    @Autowired
-    private HostRepository hostRepository;
+    @Autowired private HostRepository hostRepository;
 
-    @Autowired
-    private EventLogRepository eventLogRepository;
+    @Autowired private EventLogRepository eventLogRepository;
 
-    @Autowired
-    private JwtTokenProvider jwtTokenProvider;
+    @Autowired private JwtTokenProvider jwtTokenProvider;
 
-    @Autowired
-    private PasswordEncoder passwordEncoder;
+    @Autowired private PasswordEncoder passwordEncoder;
 
-    @Autowired
-    private DataSource dataSource;
+    @Autowired private DataSource dataSource;
 
-    @MockitoSpyBean
-    private EmailService emailService;
+    @MockitoSpyBean private EmailService emailService;
 
     @BeforeEach
     void clean() {
@@ -99,25 +91,29 @@ class AuthChangePasswordTest extends TestcontainersConfig {
         JUser updated = reload(user);
         assertThat(passwordEncoder.matches(NEW_PASSWORD, updated.getPassword())).isTrue();
         assertThat(passwordEncoder.matches(PASSWORD, updated.getPassword())).isFalse();
-        assertThat(latestEmail()).contains(
-                "jdoe@example.com",
-                "Your password was changed",
-                "The password for your account was changed.",
-                CLIENT_IP,
-                "Europe",
-                "Portugal",
-                "Lisbon",
-                "Europe/Lisbon",
-                "38.7167",
-                "-9.1333",
-                "20 km",
-                "MEO - SERVICOS DE COMUNICACOES E MULTIMEDIA S.A.",
-                USER_AGENT,
-                "If you did not change your password, contact support immediately.")
+        assertThat(latestEmail())
+                .contains(
+                        "jdoe@example.com",
+                        "Your password was changed",
+                        "The password for your account was changed.",
+                        CLIENT_IP,
+                        "Europe",
+                        "Portugal",
+                        "Lisbon",
+                        "Europe/Lisbon",
+                        "38.7167",
+                        "-9.1333",
+                        "20 km",
+                        "MEO - SERVICOS DE COMUNICACOES E MULTIMEDIA S.A.",
+                        USER_AGENT,
+                        "If you did not change your password, contact support immediately.")
                 .doesNotContain("N/A", "sign in and change it")
                 .containsPattern("Changed At\\s+\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z");
 
-        JHost host = hostRepository.findByUserAndIpAddress(user, InetAddress.ofLiteral(CLIENT_IP)).orElseThrow();
+        JHost host =
+                hostRepository
+                        .findByUserAndIpAddress(user, InetAddress.ofLiteral(CLIENT_IP))
+                        .orElseThrow();
         assertThat(eventLogRepository.count()).isOne();
         JEventLog event = eventLogRepository.findAll().getFirst();
         assertThat(event.getHost().getId()).isEqualTo(host.getId());
@@ -130,12 +126,18 @@ class AuthChangePasswordTest extends TestcontainersConfig {
     void failedGeoIpLookupShowsNotAvailable() throws Exception {
         JUser user = createUser(true, UserStatus.ACTIVE);
 
-        perform(post("/auth/change-password").contentType(MediaType.APPLICATION_JSON).content(body(Map.of())),
-                jwtTokenProvider.generateToken(user.getId().toString(), user.getRole().name(), UNKNOWN_GEOIP_IP),
-                UNKNOWN_GEOIP_IP)
+        perform(
+                        post("/auth/change-password")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(body(Map.of())),
+                        jwtTokenProvider.generateToken(
+                                user.getId().toString(), user.getRole().name(), UNKNOWN_GEOIP_IP),
+                        UNKNOWN_GEOIP_IP)
                 .andExpect(status().isOk());
 
-        assertThat(latestEmail()).contains(UNKNOWN_GEOIP_IP, "N/A", USER_AGENT).doesNotContain("Lisbon");
+        assertThat(latestEmail())
+                .contains(UNKNOWN_GEOIP_IP, "N/A", USER_AGENT)
+                .doesNotContain("Lisbon");
         assertThat(passwordEncoder.matches(NEW_PASSWORD, reload(user).getPassword())).isTrue();
     }
 
@@ -147,7 +149,8 @@ class AuthChangePasswordTest extends TestcontainersConfig {
         changePassword(body(Map.of()), tokenFor(user)).andExpect(status().isOk());
 
         assertThat(hostRepository.count()).isOne();
-        assertThat(eventLogRepository.findAll().getFirst().getHost().getId()).isEqualTo(host.getId());
+        assertThat(eventLogRepository.findAll().getFirst().getHost().getId())
+                .isEqualTo(host.getId());
     }
 
     @Test
@@ -155,11 +158,17 @@ class AuthChangePasswordTest extends TestcontainersConfig {
         JUser user = createUser(true, UserStatus.ACTIVE);
         JdbcTemplate jdbc = new JdbcTemplate(dataSource);
         List<String> hashesAtSend = new ArrayList<>();
-        doAnswer(invocation -> {
-            hashesAtSend.add(jdbc.queryForObject(
-                    "SELECT password FROM relay_app.\"user\" WHERE id = ?", String.class, user.getId()));
-            return invocation.callRealMethod();
-        }).when(emailService).sendMail(any());
+        doAnswer(
+                        invocation -> {
+                            hashesAtSend.add(
+                                    jdbc.queryForObject(
+                                            "SELECT password FROM relay_app.\"user\" WHERE id = ?",
+                                            String.class,
+                                            user.getId()));
+                            return invocation.callRealMethod();
+                        })
+                .when(emailService)
+                .sendMail(any());
 
         changePassword(body(Map.of()), tokenFor(user)).andExpect(status().isOk());
 
@@ -174,7 +183,9 @@ class AuthChangePasswordTest extends TestcontainersConfig {
 
         changePassword(body(Map.of()), tokenFor(user))
                 .andExpect(status().isInternalServerError())
-                .andExpect(jsonPath("$.message").value("Failed to send password-change notification email"));
+                .andExpect(
+                        jsonPath("$.message")
+                                .value("Failed to send password-change notification email"));
 
         assertPasswordUnchanged(user);
         assertThat(hostRepository.count()).isZero();
@@ -194,7 +205,9 @@ class AuthChangePasswordTest extends TestcontainersConfig {
     void tokenWithoutRoleChangesPassword() throws Exception {
         JUser user = createUser(true, UserStatus.ACTIVE);
 
-        changePassword(body(Map.of()), jwtTokenProvider.generateToken(user.getId().toString(), null, CLIENT_IP))
+        changePassword(
+                        body(Map.of()),
+                        jwtTokenProvider.generateToken(user.getId().toString(), null, CLIENT_IP))
                 .andExpect(status().isOk());
 
         assertThat(passwordEncoder.matches(NEW_PASSWORD, reload(user).getPassword())).isTrue();
@@ -218,7 +231,9 @@ class AuthChangePasswordTest extends TestcontainersConfig {
 
         changePassword(body(Map.of()), tokenFor(user))
                 .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.message").value("This account is locked and cannot change its password."));
+                .andExpect(
+                        jsonPath("$.message")
+                                .value("This account is locked and cannot change its password."));
 
         assertPasswordUnchanged(user);
         assertBlockedEventLogged(user, "[PASSWORD]: Operation failed due to locked account");
@@ -243,7 +258,12 @@ class AuthChangePasswordTest extends TestcontainersConfig {
 
         changePassword(body(Map.of()), tokenFor(user))
                 .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.message").value("Host " + CLIENT_IP + " is banned from accessing this account"));
+                .andExpect(
+                        jsonPath("$.message")
+                                .value(
+                                        "Host "
+                                                + CLIENT_IP
+                                                + " is banned from accessing this account"));
 
         assertPasswordUnchanged(user);
         assertBlockedEventLogged(user, "[PASSWORD]: Operation failed due to banned host");
@@ -280,7 +300,10 @@ class AuthChangePasswordTest extends TestcontainersConfig {
 
     @Test
     void tooLongOldPasswordIsUnprocessable() throws Exception {
-        assertUnprocessable("oldPassword", PASSWORD + "a".repeat(240), "oldPassword must not exceed 255 characters");
+        assertUnprocessable(
+                "oldPassword",
+                PASSWORD + "a".repeat(240),
+                "oldPassword must not exceed 255 characters");
     }
 
     @Test
@@ -290,42 +313,60 @@ class AuthChangePasswordTest extends TestcontainersConfig {
 
     @Test
     void tooLongNewPasswordIsUnprocessable() throws Exception {
-        assertUnprocessable("newPassword", NEW_PASSWORD + "a".repeat(242), "newPassword must not exceed 255 characters");
+        assertUnprocessable(
+                "newPassword",
+                NEW_PASSWORD + "a".repeat(242),
+                "newPassword must not exceed 255 characters");
     }
 
     @Test
     void shortNewPasswordIsUnprocessable() throws Exception {
-        assertUnprocessable("newPassword", "Short1!a", "New password must be at least 12 characters");
+        assertUnprocessable(
+                "newPassword", "Short1!a", "New password must be at least 12 characters");
     }
 
     @Test
     void newPasswordWithoutUppercaseIsUnprocessable() throws Exception {
-        assertUnprocessable("newPassword", "n3wsecurepass!", "New password must contain at least one uppercase character");
+        assertUnprocessable(
+                "newPassword",
+                "n3wsecurepass!",
+                "New password must contain at least one uppercase character");
     }
 
     @Test
     void newPasswordWithoutLowercaseIsUnprocessable() throws Exception {
-        assertUnprocessable("newPassword", "N3WSECUREPASS!", "New password must contain at least one lowercase character");
+        assertUnprocessable(
+                "newPassword",
+                "N3WSECUREPASS!",
+                "New password must contain at least one lowercase character");
     }
 
     @Test
     void newPasswordWithoutDigitIsUnprocessable() throws Exception {
-        assertUnprocessable("newPassword", "NewSecurePass!", "New password must contain at least one digit");
+        assertUnprocessable(
+                "newPassword", "NewSecurePass!", "New password must contain at least one digit");
     }
 
     @Test
     void newPasswordWithoutSpecialCharacterIsUnprocessable() throws Exception {
-        assertUnprocessable("newPassword", "N3wSecurePass1", "New password must contain at least one special character");
+        assertUnprocessable(
+                "newPassword",
+                "N3wSecurePass1",
+                "New password must contain at least one special character");
     }
 
     @Test
     void newPasswordWithLineBreakIsUnprocessable() throws Exception {
-        assertUnprocessable("newPassword", "N3wSecure\nPass!", "New password must not contain line breaks or control characters");
+        assertUnprocessable(
+                "newPassword",
+                "N3wSecure\nPass!",
+                "New password must not contain line breaks or control characters");
     }
 
     @Test
     void blankConfirmationIsUnprocessable() throws Exception {
-        assertUnprocessable("confirmNewPassword", "", "confirmNewPassword is required and cannot be blank");
+        assertUnprocessable(
+                "confirmNewPassword", "", "confirmNewPassword is required and cannot be blank");
     }
 
     @Test
@@ -337,7 +378,9 @@ class AuthChangePasswordTest extends TestcontainersConfig {
     void reusedPasswordIsUnprocessable() throws Exception {
         JUser user = createUser(true, UserStatus.ACTIVE);
 
-        changePassword(body(Map.of("newPassword", PASSWORD, "confirmNewPassword", PASSWORD)), tokenFor(user))
+        changePassword(
+                        body(Map.of("newPassword", PASSWORD, "confirmNewPassword", PASSWORD)),
+                        tokenFor(user))
                 .andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.message").value("Cannot use this password"));
 
@@ -349,7 +392,9 @@ class AuthChangePasswordTest extends TestcontainersConfig {
     void missingBodyIsBadRequest() throws Exception {
         JUser user = createUser(true, UserStatus.ACTIVE);
 
-        perform(post("/auth/change-password").contentType(MediaType.APPLICATION_JSON), tokenFor(user))
+        perform(
+                        post("/auth/change-password").contentType(MediaType.APPLICATION_JSON),
+                        tokenFor(user))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value("Request body is missing or malformed."));
 
@@ -360,7 +405,11 @@ class AuthChangePasswordTest extends TestcontainersConfig {
     void wrongContentTypeIsUnsupported() throws Exception {
         JUser user = createUser(true, UserStatus.ACTIVE);
 
-        perform(post("/auth/change-password").contentType(MediaType.TEXT_PLAIN).content(body(Map.of())), tokenFor(user))
+        perform(
+                        post("/auth/change-password")
+                                .contentType(MediaType.TEXT_PLAIN)
+                                .content(body(Map.of())),
+                        tokenFor(user))
                 .andExpect(status().isUnsupportedMediaType())
                 .andExpect(jsonPath("$.message").value("Unsupported content type."));
 
@@ -372,11 +421,12 @@ class AuthChangePasswordTest extends TestcontainersConfig {
     void acceptWithoutJsonIsNotAcceptableAndChangesNothing() throws Exception {
         JUser user = createUser(true, UserStatus.ACTIVE);
 
-        perform(post("/auth/change-password")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .accept(MediaType.TEXT_PLAIN)
-                        .content(body(Map.of())),
-                tokenFor(user))
+        perform(
+                        post("/auth/change-password")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .accept(MediaType.TEXT_PLAIN)
+                                .content(body(Map.of())),
+                        tokenFor(user))
                 .andExpect(status().isNotAcceptable())
                 .andExpect(jsonPath("$.message").value("Not acceptable."));
 
@@ -412,10 +462,14 @@ class AuthChangePasswordTest extends TestcontainersConfig {
     void tokenFromAnotherIpIsForbidden() throws Exception {
         JUser user = createUser(true, UserStatus.ACTIVE);
 
-        changePassword(body(Map.of()),
-                jwtTokenProvider.generateToken(user.getId().toString(), "GUEST", "198.51.100.1"))
+        changePassword(
+                        body(Map.of()),
+                        jwtTokenProvider.generateToken(
+                                user.getId().toString(), "GUEST", "198.51.100.1"))
                 .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.message").value("Cannot access this resource from the current IP address."));
+                .andExpect(
+                        jsonPath("$.message")
+                                .value("Cannot access this resource from the current IP address."));
 
         assertPasswordUnchanged(user);
         assertNothingRecorded();
@@ -442,7 +496,10 @@ class AuthChangePasswordTest extends TestcontainersConfig {
     }
 
     private void assertBlockedEventLogged(JUser user, String description) {
-        JHost host = hostRepository.findByUserAndIpAddress(user, InetAddress.ofLiteral(CLIENT_IP)).orElseThrow();
+        JHost host =
+                hostRepository
+                        .findByUserAndIpAddress(user, InetAddress.ofLiteral(CLIENT_IP))
+                        .orElseThrow();
         assertThat(eventLogRepository.count()).isOne();
         JEventLog event = eventLogRepository.findAll().getFirst();
         assertThat(event.getHost().getId()).isEqualTo(host.getId());
@@ -462,23 +519,25 @@ class AuthChangePasswordTest extends TestcontainersConfig {
     }
 
     private JUser createUser(boolean verified, UserStatus status) {
-        return userRepository.saveAndFlush(JUser.builder()
-                .username("jdoe")
-                .password(passwordEncoder.encode(PASSWORD))
-                .firstName("John")
-                .lastName("Doe")
-                .email("jdoe@example.com")
-                .verified(verified)
-                .status(status)
-                .build());
+        return userRepository.saveAndFlush(
+                JUser.builder()
+                        .username("jdoe")
+                        .password(passwordEncoder.encode(PASSWORD))
+                        .firstName("John")
+                        .lastName("Doe")
+                        .email("jdoe@example.com")
+                        .verified(verified)
+                        .status(status)
+                        .build());
     }
 
     private JHost createHost(JUser user, HostStatus status) {
-        return hostRepository.saveAndFlush(JHost.builder()
-                .user(user)
-                .ipAddress(InetAddress.ofLiteral(CLIENT_IP))
-                .status(status)
-                .build());
+        return hostRepository.saveAndFlush(
+                JHost.builder()
+                        .user(user)
+                        .ipAddress(InetAddress.ofLiteral(CLIENT_IP))
+                        .status(status)
+                        .build());
     }
 
     private JUser reload(JUser user) {
@@ -486,38 +545,54 @@ class AuthChangePasswordTest extends TestcontainersConfig {
     }
 
     private String tokenFor(JUser user) {
-        return jwtTokenProvider.generateToken(user.getId().toString(), user.getRole().name(), CLIENT_IP);
+        return jwtTokenProvider.generateToken(
+                user.getId().toString(), user.getRole().name(), CLIENT_IP);
     }
 
     private static String body(Map<String, String> changes) {
-        Map<String, String> fields = new HashMap<>(Map.of(
-                "oldPassword", PASSWORD, "newPassword", NEW_PASSWORD, "confirmNewPassword", NEW_PASSWORD));
+        Map<String, String> fields =
+                new HashMap<>(
+                        Map.of(
+                                "oldPassword",
+                                PASSWORD,
+                                "newPassword",
+                                NEW_PASSWORD,
+                                "confirmNewPassword",
+                                NEW_PASSWORD));
         fields.putAll(changes);
         return new ObjectMapper().writeValueAsString(fields);
     }
 
     private ResultActions changePassword(String body, String token) throws Exception {
-        return perform(post("/auth/change-password").contentType(MediaType.APPLICATION_JSON).content(body), token);
+        return perform(
+                post("/auth/change-password").contentType(MediaType.APPLICATION_JSON).content(body),
+                token);
     }
 
-    private ResultActions perform(MockHttpServletRequestBuilder builder, String token) throws Exception {
+    private ResultActions perform(MockHttpServletRequestBuilder builder, String token)
+            throws Exception {
         return perform(builder, token, CLIENT_IP);
     }
 
-    private ResultActions perform(MockHttpServletRequestBuilder builder, String token, String ipAddress)
+    private ResultActions perform(
+            MockHttpServletRequestBuilder builder, String token, String ipAddress)
             throws Exception {
-        return mockMvc.perform(builder
-                .header(HttpHeaders.USER_AGENT, USER_AGENT)
-                .with(request -> {
-                    request.setRemoteAddr(ipAddress);
-                    if (token != null) {
-                        request.addHeader(HttpHeaders.AUTHORIZATION, "Bearer " + token);
-                    }
-                    return request;
-                }));
+        return mockMvc.perform(
+                builder.header(HttpHeaders.USER_AGENT, USER_AGENT)
+                        .with(request -> {
+                            request.setRemoteAddr(ipAddress);
+                            if (token != null) {
+                                request.addHeader(HttpHeaders.AUTHORIZATION, "Bearer " + token);
+                            }
+                            return request;
+                        }));
     }
 
     private static String latestEmail() {
-        return RestClient.create(mailpitApiUrl()).get().uri("/message/latest").retrieve().body(String.class);
+        return RestClient.create(mailpitApiUrl())
+                .get()
+                .uri("/message/latest")
+                .retrieve()
+                .body(String.class);
     }
 }

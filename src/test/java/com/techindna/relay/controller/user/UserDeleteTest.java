@@ -48,26 +48,19 @@ class UserDeleteTest extends TestcontainersConfig {
     private static final String USER_AGENT = "UserDeleteTest";
     private static final String FORBIDDEN = "Cannot access this resource.";
 
-    @Autowired
-    private MockMvc mockMvc;
+    @Autowired private MockMvc mockMvc;
 
-    @Autowired
-    private UserRepository userRepository;
+    @Autowired private UserRepository userRepository;
 
-    @Autowired
-    private HostRepository hostRepository;
+    @Autowired private HostRepository hostRepository;
 
-    @Autowired
-    private EventLogRepository eventLogRepository;
+    @Autowired private EventLogRepository eventLogRepository;
 
-    @Autowired
-    private JwtTokenProvider jwtTokenProvider;
+    @Autowired private JwtTokenProvider jwtTokenProvider;
 
-    @Autowired
-    private DataSource dataSource;
+    @Autowired private DataSource dataSource;
 
-    @MockitoSpyBean
-    private EmailService emailService;
+    @MockitoSpyBean private EmailService emailService;
 
     @BeforeEach
     void clean() {
@@ -85,12 +78,13 @@ class UserDeleteTest extends TestcontainersConfig {
                 .andExpect(content().string(""));
 
         assertThat(userRepository.findById(user.getId())).isEmpty();
-        assertThat(latestEmail()).contains(
-                "jdoe@example.com",
-                "Your account was deleted",
-                "Your account has been deleted. If you made this request",
-                CLIENT_IP,
-                USER_AGENT)
+        assertThat(latestEmail())
+                .contains(
+                        "jdoe@example.com",
+                        "Your account was deleted",
+                        "Your account has been deleted. If you made this request",
+                        CLIENT_IP,
+                        USER_AGENT)
                 .containsPattern("Deleted At\\s+\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z");
     }
 
@@ -98,7 +92,8 @@ class UserDeleteTest extends TestcontainersConfig {
     void superuserDeletesOwnAccount() throws Exception {
         JUser superuser = createUser("admin", UserRole.SUPERUSER);
 
-        deleteUser(superuser.getId().toString(), tokenFor(superuser)).andExpect(status().isNoContent());
+        deleteUser(superuser.getId().toString(), tokenFor(superuser))
+                .andExpect(status().isNoContent());
 
         assertThat(userRepository.findById(superuser.getId())).isEmpty();
         assertThat(latestEmail()).contains("admin@example.com", CLIENT_IP, USER_AGENT);
@@ -107,22 +102,28 @@ class UserDeleteTest extends TestcontainersConfig {
     @Test
     void hostsAndEventLogsOutliveTheAccount() throws Exception {
         JUser user = createUser("jdoe", UserRole.GUEST);
-        JHost host = hostRepository.saveAndFlush(JHost.builder()
-                .user(user)
-                .ipAddress(InetAddress.ofLiteral(CLIENT_IP))
-                .build());
-        eventLogRepository.saveAndFlush(JEventLog.builder()
-                .host(host)
-                .userAgent(USER_AGENT)
-                .severity(EventLogSeverity.INFO)
-                .description("[LOGIN]: Account signed in")
-                .build());
+        JHost host =
+                hostRepository.saveAndFlush(
+                        JHost.builder()
+                                .user(user)
+                                .ipAddress(InetAddress.ofLiteral(CLIENT_IP))
+                                .build());
+        eventLogRepository.saveAndFlush(
+                JEventLog.builder()
+                        .host(host)
+                        .userAgent(USER_AGENT)
+                        .severity(EventLogSeverity.INFO)
+                        .description("[LOGIN]: Account signed in")
+                        .build());
 
         deleteUser(user.getId().toString(), tokenFor(user)).andExpect(status().isNoContent());
 
         JdbcTemplate jdbc = new JdbcTemplate(dataSource);
-        assertThat(jdbc.queryForObject(
-                "SELECT count(*) FROM relay_app.host WHERE id = ? AND user_id IS NULL", Long.class, host.getId()))
+        assertThat(
+                        jdbc.queryForObject(
+                                "SELECT count(*) FROM relay_app.host WHERE id = ? AND user_id IS NULL",
+                                Long.class,
+                                host.getId()))
                 .isOne();
         assertThat(eventLogRepository.count()).isOne();
     }
@@ -132,11 +133,17 @@ class UserDeleteTest extends TestcontainersConfig {
         JUser user = createUser("jdoe", UserRole.GUEST);
         JdbcTemplate jdbc = new JdbcTemplate(dataSource);
         List<Long> countsAtSend = new ArrayList<>();
-        doAnswer(invocation -> {
-            countsAtSend.add(jdbc.queryForObject(
-                    "SELECT count(*) FROM relay_app.\"user\" WHERE id = ?", Long.class, user.getId()));
-            return invocation.callRealMethod();
-        }).when(emailService).sendMail(any());
+        doAnswer(
+                        invocation -> {
+                            countsAtSend.add(
+                                    jdbc.queryForObject(
+                                            "SELECT count(*) FROM relay_app.\"user\" WHERE id = ?",
+                                            Long.class,
+                                            user.getId()));
+                            return invocation.callRealMethod();
+                        })
+                .when(emailService)
+                .sendMail(any());
 
         deleteUser(user.getId().toString(), tokenFor(user)).andExpect(status().isNoContent());
 
@@ -150,7 +157,9 @@ class UserDeleteTest extends TestcontainersConfig {
 
         deleteUser(user.getId().toString(), tokenFor(user))
                 .andExpect(status().isInternalServerError())
-                .andExpect(jsonPath("$.message").value("Failed to send account-deletion notification email"));
+                .andExpect(
+                        jsonPath("$.message")
+                                .value("Failed to send account-deletion notification email"));
 
         assertThat(userRepository.findById(user.getId())).isPresent();
     }
@@ -191,7 +200,9 @@ class UserDeleteTest extends TestcontainersConfig {
     void tokenWithoutRoleDeletesOwnAccount() throws Exception {
         JUser user = createUser("jdoe", UserRole.GUEST);
 
-        deleteUser(user.getId().toString(), jwtTokenProvider.generateToken(user.getId().toString(), null, CLIENT_IP))
+        deleteUser(
+                        user.getId().toString(),
+                        jwtTokenProvider.generateToken(user.getId().toString(), null, CLIENT_IP))
                 .andExpect(status().isNoContent());
 
         assertThat(userRepository.findById(user.getId())).isEmpty();
@@ -201,7 +212,9 @@ class UserDeleteTest extends TestcontainersConfig {
     void tokenFromAnotherIpIsForbidden() throws Exception {
         JUser user = createUser("jdoe", UserRole.GUEST);
 
-        assertNotDeleted(user, jwtTokenProvider.generateToken(user.getId().toString(), "GUEST", "198.51.100.1"),
+        assertNotDeleted(
+                user,
+                jwtTokenProvider.generateToken(user.getId().toString(), "GUEST", "198.51.100.1"),
                 "Cannot access this resource from the current IP address.");
     }
 
@@ -283,34 +296,41 @@ class UserDeleteTest extends TestcontainersConfig {
     }
 
     private JUser createUser(String username, UserRole role) {
-        return userRepository.saveAndFlush(JUser.builder()
-                .username(username)
-                .password("hash")
-                .firstName("John")
-                .lastName("Doe")
-                .email(username + "@example.com")
-                .verified(true)
-                .role(role)
-                .build());
+        return userRepository.saveAndFlush(
+                JUser.builder()
+                        .username(username)
+                        .password("hash")
+                        .firstName("John")
+                        .lastName("Doe")
+                        .email(username + "@example.com")
+                        .verified(true)
+                        .role(role)
+                        .build());
     }
 
     private String tokenFor(JUser user) {
-        return jwtTokenProvider.generateToken(user.getId().toString(), user.getRole().name(), CLIENT_IP);
+        return jwtTokenProvider.generateToken(
+                user.getId().toString(), user.getRole().name(), CLIENT_IP);
     }
 
     private ResultActions deleteUser(String userId, String token) throws Exception {
-        return mockMvc.perform(delete("/users/{userId}", userId)
-                .header(HttpHeaders.USER_AGENT, USER_AGENT)
-                .with(request -> {
-                    request.setRemoteAddr(CLIENT_IP);
-                    if (token != null) {
-                        request.addHeader(HttpHeaders.AUTHORIZATION, "Bearer " + token);
-                    }
-                    return request;
-                }));
+        return mockMvc.perform(
+                delete("/users/{userId}", userId)
+                        .header(HttpHeaders.USER_AGENT, USER_AGENT)
+                        .with(request -> {
+                            request.setRemoteAddr(CLIENT_IP);
+                            if (token != null) {
+                                request.addHeader(HttpHeaders.AUTHORIZATION, "Bearer " + token);
+                            }
+                            return request;
+                        }));
     }
 
     private static String latestEmail() {
-        return RestClient.create(mailpitApiUrl()).get().uri("/message/latest").retrieve().body(String.class);
+        return RestClient.create(mailpitApiUrl())
+                .get()
+                .uri("/message/latest")
+                .retrieve()
+                .body(String.class);
     }
 }

@@ -44,22 +44,18 @@ class HostUpdateTest extends TestcontainersConfig {
     private static final String FORBIDDEN = "Cannot access this resource.";
     private static final String INVALID_STATUS = "status must be authorized or banned";
     private static final String CURRENT_HOST = "You cannot ban the host you are using";
-    private static final Instant LAST_SEEN = Instant.now().minusSeconds(60).truncatedTo(ChronoUnit.SECONDS);
+    private static final Instant LAST_SEEN =
+            Instant.now().minusSeconds(60).truncatedTo(ChronoUnit.SECONDS);
 
-    @Autowired
-    private MockMvc mockMvc;
+    @Autowired private MockMvc mockMvc;
 
-    @Autowired
-    private UserRepository userRepository;
+    @Autowired private UserRepository userRepository;
 
-    @Autowired
-    private HostRepository hostRepository;
+    @Autowired private HostRepository hostRepository;
 
-    @Autowired
-    private EventLogRepository eventLogRepository;
+    @Autowired private EventLogRepository eventLogRepository;
 
-    @Autowired
-    private JwtTokenProvider jwtTokenProvider;
+    @Autowired private JwtTokenProvider jwtTokenProvider;
 
     @BeforeEach
     void clean() {
@@ -74,12 +70,13 @@ class HostUpdateTest extends TestcontainersConfig {
         JHost host = createHost(user, HOST_IP, HostStatus.AUTHORIZED);
         Instant before = Instant.now();
 
-        ResultActions result = updateHost(user.getId().toString(), host.getId().toString(), BAN, user)
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.id").value(host.getId().toString()))
-                .andExpect(jsonPath("$.ipAddress").value(HOST_IP))
-                .andExpect(jsonPath("$.status").value("banned"))
-                .andExpect(jsonPath("$.lastSeenAt").value(LAST_SEEN.toString()));
+        ResultActions result =
+                updateHost(user.getId().toString(), host.getId().toString(), BAN, user)
+                        .andExpect(status().isOk())
+                        .andExpect(jsonPath("$.id").value(host.getId().toString()))
+                        .andExpect(jsonPath("$.ipAddress").value(HOST_IP))
+                        .andExpect(jsonPath("$.status").value("banned"))
+                        .andExpect(jsonPath("$.lastSeenAt").value(LAST_SEEN.toString()));
 
         JHost stored = hostRepository.findById(host.getId()).orElseThrow();
         result.andExpect(jsonPath("$.updatedAt").value(stored.getUpdatedAt().toString()));
@@ -99,7 +96,8 @@ class HostUpdateTest extends TestcontainersConfig {
                 .andExpect(jsonPath("$.status").value("authorized"))
                 .andExpect(jsonPath("$.updatedAt").isNotEmpty());
 
-        assertThat(hostRepository.findById(host.getId()).orElseThrow().getStatus()).isEqualTo(HostStatus.AUTHORIZED);
+        assertThat(hostRepository.findById(host.getId()).orElseThrow().getStatus())
+                .isEqualTo(HostStatus.AUTHORIZED);
         assertEventOnCallerHost(user, "[HOST]: Host " + HOST_IP + " authorized");
     }
 
@@ -122,8 +120,10 @@ class HostUpdateTest extends TestcontainersConfig {
         JUser user = createUser("jdoe", UserRole.GUEST);
         JHost host = createHost(user, HOST_IP, HostStatus.AUTHORIZED);
 
-        updateHost(user.getId().toString(), host.getId().toString(), BAN, user).andExpect(status().isOk());
-        updateHost(user.getId().toString(), host.getId().toString(), AUTHORIZE, user).andExpect(status().isOk());
+        updateHost(user.getId().toString(), host.getId().toString(), BAN, user)
+                .andExpect(status().isOk());
+        updateHost(user.getId().toString(), host.getId().toString(), AUTHORIZE, user)
+                .andExpect(status().isOk());
 
         assertThat(hostRepository.count()).isEqualTo(2);
         assertThat(eventLogRepository.count()).isEqualTo(2);
@@ -139,7 +139,8 @@ class HostUpdateTest extends TestcontainersConfig {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("banned"));
 
-        assertThat(hostRepository.findById(host.getId()).orElseThrow().getStatus()).isEqualTo(HostStatus.BANNED);
+        assertThat(hostRepository.findById(host.getId()).orElseThrow().getStatus())
+                .isEqualTo(HostStatus.BANNED);
         assertEventOnCallerHost(superuser, "[HOST]: Host " + HOST_IP + " banned");
     }
 
@@ -152,7 +153,8 @@ class HostUpdateTest extends TestcontainersConfig {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("banned"));
 
-        assertThat(hostRepository.findById(host.getId()).orElseThrow().getStatus()).isEqualTo(HostStatus.BANNED);
+        assertThat(hostRepository.findById(host.getId()).orElseThrow().getStatus())
+                .isEqualTo(HostStatus.BANNED);
         assertEventOnCallerHost(superuser, "[HOST]: Host " + HOST_IP + " banned");
     }
 
@@ -198,9 +200,10 @@ class HostUpdateTest extends TestcontainersConfig {
         JUser user = createUser("jdoe", UserRole.GUEST);
         JHost host = createHost(user, CLIENT_IP, HostStatus.BANNED);
 
-        ResultActions result = updateHost(user.getId().toString(), host.getId().toString(), AUTHORIZE, user)
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.status").value("authorized"));
+        ResultActions result =
+                updateHost(user.getId().toString(), host.getId().toString(), AUTHORIZE, user)
+                        .andExpect(status().isOk())
+                        .andExpect(jsonPath("$.status").value("authorized"));
 
         JHost stored = hostRepository.findById(host.getId()).orElseThrow();
         assertThat(stored.getLastSeenAt()).isAfter(LAST_SEEN);
@@ -263,10 +266,13 @@ class HostUpdateTest extends TestcontainersConfig {
         JUser user = createUser("jdoe", UserRole.GUEST);
         JHost host = createHost(user, HOST_IP, HostStatus.AUTHORIZED);
 
-        perform(patchHost(user.getId().toString(), host.getId().toString(), BAN),
-                jwtTokenProvider.generateToken(user.getId().toString(), null, CLIENT_IP))
+        perform(
+                        patchHost(user.getId().toString(), host.getId().toString(), BAN),
+                        jwtTokenProvider.generateToken(user.getId().toString(), null, CLIENT_IP))
                 .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.message").value("Insufficient privileges to access this resource"));
+                .andExpect(
+                        jsonPath("$.message")
+                                .value("Insufficient privileges to access this resource"));
 
         assertUnchanged(host, HostStatus.AUTHORIZED);
         assertNothingRecorded();
@@ -347,8 +353,10 @@ class HostUpdateTest extends TestcontainersConfig {
         JUser user = createUser("jdoe", UserRole.GUEST);
         JHost host = createHost(user, HOST_IP, HostStatus.AUTHORIZED);
 
-        perform(patch("/users/{userId}/hosts/{hostId}", user.getId(), host.getId())
-                .contentType(MediaType.APPLICATION_JSON), tokenFor(user))
+        perform(
+                        patch("/users/{userId}/hosts/{hostId}", user.getId(), host.getId())
+                                .contentType(MediaType.APPLICATION_JSON),
+                        tokenFor(user))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value("Request body is missing or malformed."));
 
@@ -374,9 +382,11 @@ class HostUpdateTest extends TestcontainersConfig {
         JUser user = createUser("jdoe", UserRole.GUEST);
         JHost host = createHost(user, HOST_IP, HostStatus.AUTHORIZED);
 
-        perform(patch("/users/{userId}/hosts/{hostId}", user.getId(), host.getId())
-                .contentType(MediaType.TEXT_PLAIN)
-                .content(BAN), tokenFor(user))
+        perform(
+                        patch("/users/{userId}/hosts/{hostId}", user.getId(), host.getId())
+                                .contentType(MediaType.TEXT_PLAIN)
+                                .content(BAN),
+                        tokenFor(user))
                 .andExpect(status().isUnsupportedMediaType())
                 .andExpect(jsonPath("$.message").value("Unsupported content type."));
 
@@ -389,8 +399,10 @@ class HostUpdateTest extends TestcontainersConfig {
         JUser user = createUser("jdoe", UserRole.GUEST);
         JHost host = createHost(user, HOST_IP, HostStatus.AUTHORIZED);
 
-        perform(patchHost(user.getId().toString(), host.getId().toString(), BAN)
-                .accept(MediaType.TEXT_PLAIN), tokenFor(user))
+        perform(
+                        patchHost(user.getId().toString(), host.getId().toString(), BAN)
+                                .accept(MediaType.TEXT_PLAIN),
+                        tokenFor(user))
                 .andExpect(status().isNotAcceptable())
                 .andExpect(jsonPath("$.message").value("Not acceptable."));
 
@@ -407,7 +419,9 @@ class HostUpdateTest extends TestcontainersConfig {
 
     @Test
     void invalidTokenIsUnauthorized() throws Exception {
-        perform(patchHost(UUID.randomUUID().toString(), UUID.randomUUID().toString(), BAN), "not-a-jwt")
+        perform(
+                        patchHost(UUID.randomUUID().toString(), UUID.randomUUID().toString(), BAN),
+                        "not-a-jwt")
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.message").value("Authentication required."));
     }
@@ -417,10 +431,14 @@ class HostUpdateTest extends TestcontainersConfig {
         JUser user = createUser("jdoe", UserRole.GUEST);
         JHost host = createHost(user, HOST_IP, HostStatus.AUTHORIZED);
 
-        perform(patchHost(user.getId().toString(), host.getId().toString(), BAN),
-                jwtTokenProvider.generateToken(user.getId().toString(), "GUEST", "198.51.100.9"))
+        perform(
+                        patchHost(user.getId().toString(), host.getId().toString(), BAN),
+                        jwtTokenProvider.generateToken(
+                                user.getId().toString(), "GUEST", "198.51.100.9"))
                 .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.message").value("Cannot access this resource from the current IP address."));
+                .andExpect(
+                        jsonPath("$.message")
+                                .value("Cannot access this resource from the current IP address."));
 
         assertUnchanged(host, HostStatus.AUTHORIZED);
         assertNothingRecorded();
@@ -431,9 +449,11 @@ class HostUpdateTest extends TestcontainersConfig {
         JUser user = createUser("jdoe", UserRole.GUEST);
         JHost host = createHost(user, HOST_IP, HostStatus.AUTHORIZED);
 
-        perform(put("/users/{userId}/hosts/{hostId}", user.getId(), host.getId())
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(BAN), tokenFor(user))
+        perform(
+                        put("/users/{userId}/hosts/{hostId}", user.getId(), host.getId())
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(BAN),
+                        tokenFor(user))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.message").value("Insufficient privileges."));
 
@@ -459,15 +479,16 @@ class HostUpdateTest extends TestcontainersConfig {
     }
 
     private void assertNothingRecorded() {
-        assertThat(hostRepository.findAll()).allSatisfy(
-                host -> assertThat(host.getLastSeenAt()).isEqualTo(LAST_SEEN));
+        assertThat(hostRepository.findAll())
+                .allSatisfy(host -> assertThat(host.getLastSeenAt()).isEqualTo(LAST_SEEN));
         assertThat(eventLogRepository.count()).isZero();
     }
 
     private void assertEventOnCallerHost(JUser caller, String description) {
-        JHost callerHost = hostRepository
-                .findByUserIdAndIpAddress(caller.getId(), InetAddress.ofLiteral(CLIENT_IP))
-                .orElseThrow();
+        JHost callerHost =
+                hostRepository
+                        .findByUserIdAndIpAddress(caller.getId(), InetAddress.ofLiteral(CLIENT_IP))
+                        .orElseThrow();
         assertThat(eventLogRepository.findAll())
                 .singleElement()
                 .satisfies(event -> {
@@ -479,28 +500,31 @@ class HostUpdateTest extends TestcontainersConfig {
     }
 
     private JUser createUser(String username, UserRole role) {
-        return userRepository.saveAndFlush(JUser.builder()
-                .username(username)
-                .password("hash")
-                .firstName("John")
-                .lastName("Doe")
-                .email(username + "@example.com")
-                .verified(true)
-                .role(role)
-                .build());
+        return userRepository.saveAndFlush(
+                JUser.builder()
+                        .username(username)
+                        .password("hash")
+                        .firstName("John")
+                        .lastName("Doe")
+                        .email(username + "@example.com")
+                        .verified(true)
+                        .role(role)
+                        .build());
     }
 
     private JHost createHost(JUser user, String ipAddress, HostStatus status) {
-        return hostRepository.saveAndFlush(JHost.builder()
-                .user(user)
-                .ipAddress(InetAddress.ofLiteral(ipAddress))
-                .status(status)
-                .lastSeenAt(LAST_SEEN)
-                .build());
+        return hostRepository.saveAndFlush(
+                JHost.builder()
+                        .user(user)
+                        .ipAddress(InetAddress.ofLiteral(ipAddress))
+                        .status(status)
+                        .lastSeenAt(LAST_SEEN)
+                        .build());
     }
 
     private String tokenFor(JUser user) {
-        return jwtTokenProvider.generateToken(user.getId().toString(), user.getRole().name(), CLIENT_IP);
+        return jwtTokenProvider.generateToken(
+                user.getId().toString(), user.getRole().name(), CLIENT_IP);
     }
 
     private MockHttpServletRequestBuilder patchHost(String userId, String hostId, String body) {
@@ -509,19 +533,21 @@ class HostUpdateTest extends TestcontainersConfig {
                 .content(body);
     }
 
-    private ResultActions updateHost(String userId, String hostId, String body, JUser caller) throws Exception {
+    private ResultActions updateHost(String userId, String hostId, String body, JUser caller)
+            throws Exception {
         return perform(patchHost(userId, hostId, body), tokenFor(caller));
     }
 
-    private ResultActions perform(MockHttpServletRequestBuilder builder, String token) throws Exception {
-        return mockMvc.perform(builder
-                .header(HttpHeaders.USER_AGENT, USER_AGENT)
-                .with(request -> {
-                    request.setRemoteAddr(CLIENT_IP);
-                    if (token != null) {
-                        request.addHeader(HttpHeaders.AUTHORIZATION, "Bearer " + token);
-                    }
-                    return request;
-                }));
+    private ResultActions perform(MockHttpServletRequestBuilder builder, String token)
+            throws Exception {
+        return mockMvc.perform(
+                builder.header(HttpHeaders.USER_AGENT, USER_AGENT)
+                        .with(request -> {
+                            request.setRemoteAddr(CLIENT_IP);
+                            if (token != null) {
+                                request.addHeader(HttpHeaders.AUTHORIZATION, "Bearer " + token);
+                            }
+                            return request;
+                        }));
     }
 }
