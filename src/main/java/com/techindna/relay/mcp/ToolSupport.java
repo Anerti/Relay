@@ -48,7 +48,11 @@ final class ToolSupport {
     }
 
     static UUID accountOf(String userId) {
-        return uuidOf("userId", userId == null || userId.isBlank() ? caller().getName() : userId);
+        return accountOf("userId", userId);
+    }
+
+    static UUID accountOf(String field, String value) {
+        return uuidOf(field, value == null || value.isBlank() ? caller().getName() : value);
     }
 
     static UUID uuidOf(String field, String value) {

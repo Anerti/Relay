@@ -15,31 +15,32 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequiredArgsConstructor
-@RequestMapping("/messages")
 public class MessageController {
 
     private final MessageService messageService;
 
-    @GetMapping(value = "/users/{userId}", produces = MediaType.APPLICATION_JSON_VALUE)
+    @GetMapping(
+            value = "/users/{callerId}/messages/users/{userId}",
+            produces = MediaType.APPLICATION_JSON_VALUE)
     public PageResponse<Message> listMessages(
+            @PathVariable UUID callerId,
             @PathVariable UUID userId,
             @RequestParam(defaultValue = "asc") String order,
             @RequestParam(defaultValue = "1") int page,
             @RequestParam(defaultValue = "20") int size,
             Authentication authentication,
             HttpServletRequest request) {
-        return messageService.listMessages(userId, order, page, size, authentication, request);
+        return messageService.listMessages(callerId, userId, order, page, size, authentication, request);
     }
 
     @PostMapping(
-            value = "/users/{userId}",
+            value = "/messages/users/{userId}",
             consumes = MediaType.APPLICATION_JSON_VALUE,
             produces = MediaType.APPLICATION_JSON_VALUE)
     @ResponseStatus(HttpStatus.CREATED)
@@ -51,7 +52,7 @@ public class MessageController {
         return messageService.sendMessage(userId, input, authentication, request);
     }
 
-    @DeleteMapping("/{messageId}")
+    @DeleteMapping("/messages/{messageId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deleteMessage(
             @PathVariable UUID messageId, Authentication authentication, HttpServletRequest request) {
