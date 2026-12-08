@@ -44,56 +44,83 @@ public class MessageService {
     private final HostEventService hostEventService;
 
     @Transactional(noRollbackFor = ForbiddenException.class)
-    public PageResponse<Message> listMessages(UUID callerId, UUID userId, String order, int page, int size,
-            Authentication authentication, HttpServletRequest request) {
+    public PageResponse<Message> listMessages(
+            UUID callerId,
+            UUID userId,
+            String order,
+            int page,
+            int size,
+            Authentication authentication,
+            HttpServletRequest request) {
         dataValidator.validatePagination(page, size);
 
-        JUser caller = userRepository.findById(UUID.fromString(authentication.getName()))
-                .orElseThrow(() -> new NotFoundException(USER_NOT_FOUND));
+        JUser caller =
+                userRepository
+                        .findById(UUID.fromString(authentication.getName()))
+                        .orElseThrow(() -> new NotFoundException(USER_NOT_FOUND));
 
-        JUser account = userRepository.findById(callerId)
-                .orElseThrow(() -> new NotFoundException(USER_NOT_FOUND));
+        JUser account =
+                userRepository
+                        .findById(callerId)
+                        .orElseThrow(() -> new NotFoundException(USER_NOT_FOUND));
 
-        RBACRules.authorize(RBACRules.roleOf(authentication), caller.getId(), account.getRole(), account.getId());
+        RBACRules.authorize(
+                RBACRules.roleOf(authentication),
+                caller.getId(),
+                account.getRole(),
+                account.getId());
 
         JHost host = hostEventService.recordHost(caller, request);
         assertAllowed(caller, host, "View", request);
 
-        PageResponse<Message> messages = messageMapper.toPageResponse(
-                messageRepository.findConversation(
-                        account.getId(),
-                        userId,
-                        PageRequest.of(
-                                page - 1,
-                                size,
-                                Sort.by(
-                                        "desc".equalsIgnoreCase(order) ?
-                                                Sort.Direction.DESC :
-                                                Sort.Direction.ASC,
-                                        "createdAt", "id"))),
-                page,
-                size);
+        PageResponse<Message> messages =
+                messageMapper.toPageResponse(
+                        messageRepository.findConversation(
+                                account.getId(),
+                                userId,
+                                PageRequest.of(
+                                        page - 1,
+                                        size,
+                                        Sort.by(
+                                                "desc".equalsIgnoreCase(order)
+                                                        ? Sort.Direction.DESC
+                                                        : Sort.Direction.ASC,
+                                                "createdAt",
+                                                "id"))),
+                        page,
+                        size);
 
         hostEventService.logEvent(
-                host, EventLogSeverity.INFO, "[MESSAGE]: Conversation read with " + userId, request);
+                host,
+                EventLogSeverity.INFO,
+                "[MESSAGE]: Conversation read with " + userId,
+                request);
 
         return messages;
     }
 
     @Transactional(noRollbackFor = ForbiddenException.class)
     public Message sendMessage(
-            UUID userId, SendMessageInput input, Authentication authentication, HttpServletRequest request) {
+            UUID userId,
+            SendMessageInput input,
+            Authentication authentication,
+            HttpServletRequest request) {
         messageValidator.validateSend(input);
 
-        JUser sender = userRepository.findById(UUID.fromString(authentication.getName()))
-                .orElseThrow(() -> new NotFoundException(USER_NOT_FOUND));
+        JUser sender =
+                userRepository
+                        .findById(UUID.fromString(authentication.getName()))
+                        .orElseThrow(() -> new NotFoundException(USER_NOT_FOUND));
 
-        JMessage message = JMessage.builder()
-                .senderId(sender.getId())
-                .receiver(userRepository.findByIdAndVerifiedTrue(userId)
-                        .orElseThrow(() -> new NotFoundException(USER_NOT_FOUND)))
-                .content(input.content())
-                .build();
+        JMessage message =
+                JMessage.builder()
+                        .senderId(sender.getId())
+                        .receiver(
+                                userRepository
+                                        .findByIdAndVerifiedTrue(userId)
+                                        .orElseThrow(() -> new NotFoundException(USER_NOT_FOUND)))
+                        .content(input.content())
+                        .build();
 
         JHost host = hostEventService.recordHost(sender, request);
         assertAllowed(sender, host, "Send", request);
@@ -115,12 +142,17 @@ public class MessageService {
     }
 
     @Transactional(noRollbackFor = ForbiddenException.class)
-    public void deleteMessage(UUID messageId, Authentication authentication, HttpServletRequest request) {
-        JUser caller = userRepository.findById(UUID.fromString(authentication.getName()))
-                .orElseThrow(() -> new NotFoundException(USER_NOT_FOUND));
+    public void deleteMessage(
+            UUID messageId, Authentication authentication, HttpServletRequest request) {
+        JUser caller =
+                userRepository
+                        .findById(UUID.fromString(authentication.getName()))
+                        .orElseThrow(() -> new NotFoundException(USER_NOT_FOUND));
 
-        JMessage message = messageRepository.findByIdAndSenderIdAndDeletedAtIsNull(messageId, caller.getId())
-                .orElseThrow(() -> new NotFoundException("Message not found"));
+        JMessage message =
+                messageRepository
+                        .findByIdAndSenderIdAndDeletedAtIsNull(messageId, caller.getId())
+                        .orElseThrow(() -> new NotFoundException("Message not found"));
 
         JHost host = hostEventService.recordHost(caller, request);
         assertAllowed(caller, host, "Delete", request);
@@ -129,15 +161,26 @@ public class MessageService {
         messageRepository.saveAndFlush(message);
 
         hostEventService.logEvent(
-                host, EventLogSeverity.INFO, "[MESSAGE]: Message " + messageId + " deleted", request);
+                host,
+                EventLogSeverity.INFO,
+                "[MESSAGE]: Message " + messageId + " deleted",
+                request);
     }
 
     private void assertAllowed(JUser user, JHost host, String action, HttpServletRequest request) {
-        hostEventService.rejectLockedAccount(user, host, EventLogSeverity.MEDIUM,
+        hostEventService.rejectLockedAccount(
+                user,
+                host,
+                EventLogSeverity.MEDIUM,
                 "[MESSAGE]: " + action + " failed due to locked account",
-                "This account is locked and cannot " + action.toLowerCase(Locale.ROOT) + " messages.",
+                "This account is locked and cannot "
+                        + action.toLowerCase(Locale.ROOT)
+                        + " messages.",
                 request);
-        hostEventService.rejectBannedHost(host, EventLogSeverity.MEDIUM,
-                "[MESSAGE]: " + action + " failed due to banned host", request);
+        hostEventService.rejectBannedHost(
+                host,
+                EventLogSeverity.MEDIUM,
+                "[MESSAGE]: " + action + " failed due to banned host",
+                request);
     }
 }

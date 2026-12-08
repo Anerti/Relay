@@ -8,7 +8,6 @@ import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -25,8 +24,8 @@ import com.techindna.relay.repository.ConversationRepository;
 import com.techindna.relay.repository.EventLogRepository;
 import com.techindna.relay.repository.HostRepository;
 import com.techindna.relay.repository.UserRepository;
-import com.techindna.relay.repository.model.JConversationMessage;
 import com.techindna.relay.repository.model.JConversation;
+import com.techindna.relay.repository.model.JConversationMessage;
 import com.techindna.relay.repository.model.JEventLog;
 import com.techindna.relay.repository.model.JHost;
 import com.techindna.relay.repository.model.JUser;
@@ -71,29 +70,21 @@ class ConversationCreateTest extends TestcontainersConfig {
     private static final ObjectMapper MAPPER =
             JsonMapper.builder().enable(JsonWriteFeature.ESCAPE_NON_ASCII).build();
 
-    @Autowired
-    private MockMvc mockMvc;
+    @Autowired private MockMvc mockMvc;
 
-    @Autowired
-    private UserRepository userRepository;
+    @Autowired private UserRepository userRepository;
 
-    @Autowired
-    private ConversationRepository conversationRepository;
+    @Autowired private ConversationRepository conversationRepository;
 
-    @Autowired
-    private ConversationMessageRepository conversationMessageRepository;
+    @Autowired private ConversationMessageRepository conversationMessageRepository;
 
-    @Autowired
-    private HostRepository hostRepository;
+    @Autowired private HostRepository hostRepository;
 
-    @Autowired
-    private EventLogRepository eventLogRepository;
+    @Autowired private EventLogRepository eventLogRepository;
 
-    @Autowired
-    private JwtTokenProvider jwtTokenProvider;
+    @Autowired private JwtTokenProvider jwtTokenProvider;
 
-    @MockitoSpyBean
-    private ChatModel chatModel;
+    @MockitoSpyBean private ChatModel chatModel;
 
     @BeforeEach
     void clean() {
@@ -128,11 +119,12 @@ class ConversationCreateTest extends TestcontainersConfig {
     void savesThePromptAndTheReplyAsConversationMessages() throws Exception {
         JUser caller = createUser("jdoe", UserRole.GUEST, true);
 
-        ResultActions result = startConversation(body(PROMPT), tokenFor(caller))
-                .andExpect(status().isCreated());
+        ResultActions result =
+                startConversation(body(PROMPT), tokenFor(caller)).andExpect(status().isCreated());
 
         JConversation conversation = conversationRepository.findAll().getFirst();
-        List<JConversationMessage> messages = conversationMessageRepository.findAll(Sort.by("createdAt"));
+        List<JConversationMessage> messages =
+                conversationMessageRepository.findAll(Sort.by("createdAt"));
         assertThat(messages).hasSize(2);
         result.andExpect(jsonPath("$.id").value(messages.getLast().getId().toString()))
                 .andExpect(jsonPath("$.conversationId").value(conversation.getId().toString()));
@@ -156,8 +148,7 @@ class ConversationCreateTest extends TestcontainersConfig {
     void conversationIsTitledByTheAi() throws Exception {
         JUser caller = createUser("jdoe", UserRole.GUEST, true);
 
-        startConversation(body(PROMPT), tokenFor(caller))
-                .andExpect(status().isCreated());
+        startConversation(body(PROMPT), tokenFor(caller)).andExpect(status().isCreated());
 
         assertThat(conversationRepository.findAll().getFirst().getTitle()).isEqualTo(AI_ANSWER);
     }
@@ -166,22 +157,34 @@ class ConversationCreateTest extends TestcontainersConfig {
     void longAiTitleIsTruncatedTo100CodePoints() throws Exception {
         JUser caller = createUser("jdoe", UserRole.GUEST, true);
         doReturn(new ChatResponse(List.of(new Generation(new AssistantMessage("T".repeat(150))))))
-                .when(chatModel).call(any(Prompt.class));
+                .when(chatModel)
+                .call(any(Prompt.class));
 
         startConversation(body(PROMPT), tokenFor(caller)).andExpect(status().isCreated());
 
-        assertThat(conversationRepository.findAll().getFirst().getTitle()).isEqualTo("T".repeat(100));
+        assertThat(conversationRepository.findAll().getFirst().getTitle())
+                .isEqualTo("T".repeat(100));
     }
 
     @Test
     void aiReplyWithUnpairedSurrogateIsCleaned() throws Exception {
         JUser caller = createUser("jdoe", UserRole.GUEST, true);
-        doReturn(new ChatResponse(List.of(new Generation(new AssistantMessage("ok\ud800done \ud83d\ude00")))))
-                .when(chatModel).call(any(Prompt.class));
+        doReturn(
+                        new ChatResponse(
+                                List.of(
+                                        new Generation(
+                                                new AssistantMessage(
+                                                        "ok\ud800done \ud83d\ude00")))))
+                .when(chatModel)
+                .call(any(Prompt.class));
 
         startConversation(body(PROMPT), tokenFor(caller)).andExpect(status().isCreated());
 
-        assertThat(conversationMessageRepository.findAll(Sort.by("createdAt")).getLast().getContent())
+        assertThat(
+                        conversationMessageRepository
+                                .findAll(Sort.by("createdAt"))
+                                .getLast()
+                                .getContent())
                 .isEqualTo("okdone \ud83d\ude00");
     }
 
@@ -189,17 +192,22 @@ class ConversationCreateTest extends TestcontainersConfig {
     void startedConversationIsLogged() throws Exception {
         JUser caller = createUser("jdoe", UserRole.GUEST, true);
 
-        startConversation(body(PROMPT), tokenFor(caller))
-                .andExpect(status().isCreated());
+        startConversation(body(PROMPT), tokenFor(caller)).andExpect(status().isCreated());
 
-        JHost host = hostRepository.findByUserAndIpAddress(caller, InetAddress.ofLiteral(CLIENT_IP)).orElseThrow();
+        JHost host =
+                hostRepository
+                        .findByUserAndIpAddress(caller, InetAddress.ofLiteral(CLIENT_IP))
+                        .orElseThrow();
         assertThat(hostRepository.count()).isOne();
         assertThat(eventLogRepository.count()).isOne();
         JEventLog event = eventLogRepository.findAll().getFirst();
         assertThat(event.getHost().getId()).isEqualTo(host.getId());
         assertThat(event.getSeverity()).isEqualTo(EventLogSeverity.INFO);
-        assertThat(event.getDescription()).isEqualTo(
-                "[CONVERSATION]: Conversation " + conversationRepository.findAll().getFirst().getId() + " started");
+        assertThat(event.getDescription())
+                .isEqualTo(
+                        "[CONVERSATION]: Conversation "
+                                + conversationRepository.findAll().getFirst().getId()
+                                + " started");
         assertThat(event.getUserAgent()).isEqualTo(USER_AGENT);
     }
 
@@ -223,7 +231,12 @@ class ConversationCreateTest extends TestcontainersConfig {
 
         startConversation(body(prompt), tokenFor(caller)).andExpect(status().isCreated());
 
-        assertThat(conversationMessageRepository.findAll(Sort.by("createdAt")).getFirst().getContent()).isEqualTo(prompt);
+        assertThat(
+                        conversationMessageRepository
+                                .findAll(Sort.by("createdAt"))
+                                .getFirst()
+                                .getContent())
+                .isEqualTo(prompt);
     }
 
     @Test
@@ -240,7 +253,12 @@ class ConversationCreateTest extends TestcontainersConfig {
 
         startConversation(body(prompt), tokenFor(caller)).andExpect(status().isCreated());
 
-        assertThat(conversationMessageRepository.findAll(Sort.by("createdAt")).getFirst().getContent()).isEqualTo(prompt);
+        assertThat(
+                        conversationMessageRepository
+                                .findAll(Sort.by("createdAt"))
+                                .getFirst()
+                                .getContent())
+                .isEqualTo(prompt);
     }
 
     @Test
@@ -254,8 +272,9 @@ class ConversationCreateTest extends TestcontainersConfig {
     void tokenWithoutRoleStartsConversation() throws Exception {
         JUser caller = createUser("jdoe", UserRole.GUEST, true);
 
-        startConversation(body(PROMPT),
-                jwtTokenProvider.generateToken(caller.getId().toString(), null, CLIENT_IP))
+        startConversation(
+                        body(PROMPT),
+                        jwtTokenProvider.generateToken(caller.getId().toString(), null, CLIENT_IP))
                 .andExpect(status().isCreated());
     }
 
@@ -276,8 +295,9 @@ class ConversationCreateTest extends TestcontainersConfig {
 
         startConversation(body(PROMPT), tokenFor(caller))
                 .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.message")
-                        .value("This account is locked and cannot start conversations."));
+                .andExpect(
+                        jsonPath("$.message")
+                                .value("This account is locked and cannot start conversations."));
 
         assertBlockedStartLogged(caller, "[CONVERSATION]: Operation failed due to locked account");
     }
@@ -290,22 +310,28 @@ class ConversationCreateTest extends TestcontainersConfig {
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.message").value("Account has not been verified"));
 
-        assertBlockedStartLogged(caller, "[CONVERSATION]: Operation failed due to unverified account");
+        assertBlockedStartLogged(
+                caller, "[CONVERSATION]: Operation failed due to unverified account");
     }
 
     @Test
     void bannedHostIsForbidden() throws Exception {
         JUser caller = createUser("jdoe", UserRole.GUEST, true);
-        hostRepository.saveAndFlush(JHost.builder()
-                .user(caller)
-                .ipAddress(InetAddress.ofLiteral(CLIENT_IP))
-                .status(HostStatus.BANNED)
-                .build());
+        hostRepository.saveAndFlush(
+                JHost.builder()
+                        .user(caller)
+                        .ipAddress(InetAddress.ofLiteral(CLIENT_IP))
+                        .status(HostStatus.BANNED)
+                        .build());
 
         startConversation(body(PROMPT), tokenFor(caller))
                 .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.message")
-                        .value("Host " + CLIENT_IP + " is banned from accessing this account"));
+                .andExpect(
+                        jsonPath("$.message")
+                                .value(
+                                        "Host "
+                                                + CLIENT_IP
+                                                + " is banned from accessing this account"));
 
         assertBlockedStartLogged(caller, "[CONVERSATION]: Operation failed due to banned host");
     }
@@ -330,7 +356,9 @@ class ConversationCreateTest extends TestcontainersConfig {
 
         startConversation(body(PROMPT), tokenFor(caller))
                 .andExpect(status().isInternalServerError())
-                .andExpect(jsonPath("$.message").value("Failed to generate a reply, please try again later"));
+                .andExpect(
+                        jsonPath("$.message")
+                                .value("Failed to generate a reply, please try again later"));
 
         assertThat(conversationRepository.count()).isZero();
         assertThat(conversationMessageRepository.count()).isZero();
@@ -342,11 +370,14 @@ class ConversationCreateTest extends TestcontainersConfig {
         JUser caller = createUser("jdoe", UserRole.GUEST, true);
         doCallRealMethod()
                 .doThrow(new IllegalStateException("model down"))
-                .when(chatModel).call(any(Prompt.class));
+                .when(chatModel)
+                .call(any(Prompt.class));
 
         startConversation(body(PROMPT), tokenFor(caller))
                 .andExpect(status().isInternalServerError())
-                .andExpect(jsonPath("$.message").value("Failed to generate a reply, please try again later"));
+                .andExpect(
+                        jsonPath("$.message")
+                                .value("Failed to generate a reply, please try again later"));
 
         assertThat(conversationRepository.count()).isZero();
         assertThat(conversationMessageRepository.count()).isZero();
@@ -356,15 +387,24 @@ class ConversationCreateTest extends TestcontainersConfig {
     @Test
     void toolCallLimitSavesNothing() throws Exception {
         JUser caller = createUser("jdoe", UserRole.GUEST, true);
-        doReturn(new ChatResponse(List.of(new Generation(new AssistantMessage("partial"),
-                ChatGenerationMetadata.builder()
-                        .finishReason(ToolCallLimitExceededException.FINISH_REASON)
-                        .build()))))
-                .when(chatModel).call(any(Prompt.class));
+        doReturn(
+                        new ChatResponse(
+                                List.of(
+                                        new Generation(
+                                                new AssistantMessage("partial"),
+                                                ChatGenerationMetadata.builder()
+                                                        .finishReason(
+                                                                ToolCallLimitExceededException
+                                                                        .FINISH_REASON)
+                                                        .build()))))
+                .when(chatModel)
+                .call(any(Prompt.class));
 
         startConversation(body(PROMPT), tokenFor(caller))
                 .andExpect(status().isInternalServerError())
-                .andExpect(jsonPath("$.message").value("Failed to generate a reply, please try again later"));
+                .andExpect(
+                        jsonPath("$.message")
+                                .value("Failed to generate a reply, please try again later"));
 
         assertThat(conversationRepository.count()).isZero();
         assertThat(conversationMessageRepository.count()).isZero();
@@ -443,7 +483,9 @@ class ConversationCreateTest extends TestcontainersConfig {
     void wrongContentTypeIsUnsupported() throws Exception {
         JUser caller = createUser("jdoe", UserRole.GUEST, true);
 
-        perform(post("/conversations").contentType(MediaType.TEXT_PLAIN).content(PROMPT), tokenFor(caller))
+        perform(
+                        post("/conversations").contentType(MediaType.TEXT_PLAIN).content(PROMPT),
+                        tokenFor(caller))
                 .andExpect(status().isUnsupportedMediaType())
                 .andExpect(jsonPath("$.message").value("Unsupported content type."));
 
@@ -454,11 +496,12 @@ class ConversationCreateTest extends TestcontainersConfig {
     void acceptWithoutJsonIsNotAcceptableAndSavesNothing() throws Exception {
         JUser caller = createUser("jdoe", UserRole.GUEST, true);
 
-        perform(post("/conversations")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .accept(MediaType.TEXT_PLAIN)
-                        .content(body(PROMPT)),
-                tokenFor(caller))
+        perform(
+                        post("/conversations")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .accept(MediaType.TEXT_PLAIN)
+                                .content(body(PROMPT)),
+                        tokenFor(caller))
                 .andExpect(status().isNotAcceptable())
                 .andExpect(jsonPath("$.message").value("Not acceptable."));
 
@@ -484,11 +527,14 @@ class ConversationCreateTest extends TestcontainersConfig {
     void tokenFromAnotherIpIsForbidden() throws Exception {
         JUser caller = createUser("jdoe", UserRole.GUEST, true);
 
-        startConversation(body(PROMPT),
-                jwtTokenProvider.generateToken(caller.getId().toString(), "GUEST", "198.51.100.1"))
+        startConversation(
+                        body(PROMPT),
+                        jwtTokenProvider.generateToken(
+                                caller.getId().toString(), "GUEST", "198.51.100.1"))
                 .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.message")
-                        .value("Cannot access this resource from the current IP address."));
+                .andExpect(
+                        jsonPath("$.message")
+                                .value("Cannot access this resource from the current IP address."));
 
         assertNothingSaved();
     }
@@ -523,7 +569,10 @@ class ConversationCreateTest extends TestcontainersConfig {
     private void assertBlockedStartLogged(JUser caller, String description) {
         assertThat(conversationRepository.count()).isZero();
         assertThat(conversationMessageRepository.count()).isZero();
-        JHost host = hostRepository.findByUserAndIpAddress(caller, InetAddress.ofLiteral(CLIENT_IP)).orElseThrow();
+        JHost host =
+                hostRepository
+                        .findByUserAndIpAddress(caller, InetAddress.ofLiteral(CLIENT_IP))
+                        .orElseThrow();
         assertThat(eventLogRepository.count()).isOne();
         JEventLog event = eventLogRepository.findAll().getFirst();
         assertThat(event.getHost().getId()).isEqualTo(host.getId());
@@ -540,19 +589,21 @@ class ConversationCreateTest extends TestcontainersConfig {
     }
 
     private JUser createUser(String username, UserRole role, boolean verified) {
-        return userRepository.saveAndFlush(JUser.builder()
-                .username(username)
-                .password("hash")
-                .firstName("John")
-                .lastName("Doe")
-                .email(username + "@example.com")
-                .verified(verified)
-                .role(role)
-                .build());
+        return userRepository.saveAndFlush(
+                JUser.builder()
+                        .username(username)
+                        .password("hash")
+                        .firstName("John")
+                        .lastName("Doe")
+                        .email(username + "@example.com")
+                        .verified(verified)
+                        .role(role)
+                        .build());
     }
 
     private String tokenFor(JUser user) {
-        return jwtTokenProvider.generateToken(user.getId().toString(), user.getRole().name(), CLIENT_IP);
+        return jwtTokenProvider.generateToken(
+                user.getId().toString(), user.getRole().name(), CLIENT_IP);
     }
 
     private static String body(String content) {
@@ -560,14 +611,15 @@ class ConversationCreateTest extends TestcontainersConfig {
     }
 
     private ResultActions startConversation(String body, String token) throws Exception {
-        return perform(post("/conversations")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(body), token);
+        return perform(
+                post("/conversations").contentType(MediaType.APPLICATION_JSON).content(body),
+                token);
     }
 
-    private ResultActions perform(MockHttpServletRequestBuilder builder, String token) throws Exception {
-        return mockMvc.perform(builder
-                .with(request -> {
+    private ResultActions perform(MockHttpServletRequestBuilder builder, String token)
+            throws Exception {
+        return mockMvc.perform(
+                builder.with(request -> {
                     request.setRemoteAddr(CLIENT_IP);
                     request.addHeader(HttpHeaders.USER_AGENT, USER_AGENT);
                     if (token != null) {

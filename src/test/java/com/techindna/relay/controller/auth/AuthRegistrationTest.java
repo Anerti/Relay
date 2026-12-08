@@ -54,26 +54,19 @@ class AuthRegistrationTest extends TestcontainersConfig {
     private static final String NAME_FORMAT =
             " must contain only letters, with single spaces, apostrophes, or hyphens between words";
 
-    @Autowired
-    private MockMvc mockMvc;
+    @Autowired private MockMvc mockMvc;
 
-    @Autowired
-    private UserRepository userRepository;
+    @Autowired private UserRepository userRepository;
 
-    @Autowired
-    private HostRepository hostRepository;
+    @Autowired private HostRepository hostRepository;
 
-    @Autowired
-    private EventLogRepository eventLogRepository;
+    @Autowired private EventLogRepository eventLogRepository;
 
-    @Autowired
-    private StringRedisTemplate redis;
+    @Autowired private StringRedisTemplate redis;
 
-    @Autowired
-    private DataSource dataSource;
+    @Autowired private DataSource dataSource;
 
-    @MockitoSpyBean
-    private EmailService emailService;
+    @MockitoSpyBean private EmailService emailService;
 
     @BeforeEach
     void clean() {
@@ -87,7 +80,9 @@ class AuthRegistrationTest extends TestcontainersConfig {
     void registersUnverifiedUserAndEmailsVerificationLink() throws Exception {
         register(body(Map.of("username", "JDoe", "email", "JDoe@Example.com")))
                 .andExpect(status().isAccepted())
-                .andExpect(jsonPath("$.message").value("An email has been sent to verify your account"));
+                .andExpect(
+                        jsonPath("$.message")
+                                .value("An email has been sent to verify your account"));
 
         JUser user = userRepository.findAll().getFirst();
         assertThat(user.getUsername()).isEqualTo("jdoe");
@@ -98,17 +93,21 @@ class AuthRegistrationTest extends TestcontainersConfig {
         assertThat(redis.opsForValue().get(key)).isEqualTo("REGISTER:" + user.getId());
 
         String token = key.substring(TOKEN_PREFIX.length());
-        assertThat(latestEmail()).contains(
-                "jdoe@example.com",
-                "Verify your account",
-                "http://localhost:8080/auth/verify/" + token,
-                "203.0.113.42",
-                "Lisbon",
-                "Europe/Lisbon",
-                "MEO - SERVICOS DE COMUNICACOES E MULTIMEDIA S.A.")
+        assertThat(latestEmail())
+                .contains(
+                        "jdoe@example.com",
+                        "Verify your account",
+                        "http://localhost:8080/auth/verify/" + token,
+                        "203.0.113.42",
+                        "Lisbon",
+                        "Europe/Lisbon",
+                        "MEO - SERVICOS DE COMUNICACOES E MULTIMEDIA S.A.")
                 .containsPattern("Registered At\\s+\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z");
 
-        JHost host = hostRepository.findByUserAndIpAddress(user, InetAddress.ofLiteral("203.0.113.42")).orElseThrow();
+        JHost host =
+                hostRepository
+                        .findByUserAndIpAddress(user, InetAddress.ofLiteral("203.0.113.42"))
+                        .orElseThrow();
         assertThat(host.getStatus()).isEqualTo(HostStatus.AUTHORIZED);
 
         JEventLog event = eventLogRepository.findAll().getFirst();
@@ -140,7 +139,8 @@ class AuthRegistrationTest extends TestcontainersConfig {
 
     @Test
     void tooLongPasswordIsUnprocessable() throws Exception {
-        assertUnprocessable("password", PASSWORD + "a".repeat(240), "password must not exceed 255 characters");
+        assertUnprocessable(
+                "password", PASSWORD + "a".repeat(240), "password must not exceed 255 characters");
     }
 
     @Test
@@ -150,32 +150,46 @@ class AuthRegistrationTest extends TestcontainersConfig {
 
     @Test
     void passwordWithoutUppercaseIsUnprocessable() throws Exception {
-        assertUnprocessable("password", "strongpassword1!", "Password must contain at least one uppercase character");
+        assertUnprocessable(
+                "password",
+                "strongpassword1!",
+                "Password must contain at least one uppercase character");
     }
 
     @Test
     void passwordWithoutLowercaseIsUnprocessable() throws Exception {
-        assertUnprocessable("password", "STRONGPASSWORD1!", "Password must contain at least one lowercase character");
+        assertUnprocessable(
+                "password",
+                "STRONGPASSWORD1!",
+                "Password must contain at least one lowercase character");
     }
 
     @Test
     void passwordWithoutDigitIsUnprocessable() throws Exception {
-        assertUnprocessable("password", "StrongPassword!!", "Password must contain at least one digit");
+        assertUnprocessable(
+                "password", "StrongPassword!!", "Password must contain at least one digit");
     }
 
     @Test
     void passwordWithoutSpecialCharacterIsUnprocessable() throws Exception {
-        assertUnprocessable("password", "StrongPassword12", "Password must contain at least one special character");
+        assertUnprocessable(
+                "password",
+                "StrongPassword12",
+                "Password must contain at least one special character");
     }
 
     @Test
     void passwordWithLineBreakIsUnprocessable() throws Exception {
-        assertUnprocessable("password", "Strong\nPassword1!", "Password must not contain line breaks or control characters");
+        assertUnprocessable(
+                "password",
+                "Strong\nPassword1!",
+                "Password must not contain line breaks or control characters");
     }
 
     @Test
     void blankConfirmPasswordIsUnprocessable() throws Exception {
-        assertUnprocessable("confirmPassword", "", "confirmPassword is required and cannot be blank");
+        assertUnprocessable(
+                "confirmPassword", "", "confirmPassword is required and cannot be blank");
     }
 
     @Test
@@ -190,7 +204,8 @@ class AuthRegistrationTest extends TestcontainersConfig {
 
     @Test
     void tooLongFirstNameIsUnprocessable() throws Exception {
-        assertUnprocessable("firstName", "J".repeat(101), "firstName must not exceed 100 characters");
+        assertUnprocessable(
+                "firstName", "J".repeat(101), "firstName must not exceed 100 characters");
     }
 
     @Test
@@ -220,7 +235,8 @@ class AuthRegistrationTest extends TestcontainersConfig {
 
     @Test
     void tooLongEmailIsUnprocessable() throws Exception {
-        assertUnprocessable("email", "a".repeat(89) + "@example.com", "email must not exceed 100 characters");
+        assertUnprocessable(
+                "email", "a".repeat(89) + "@example.com", "email must not exceed 100 characters");
     }
 
     @Test
@@ -255,7 +271,10 @@ class AuthRegistrationTest extends TestcontainersConfig {
 
     @Test
     void unsupportedContentTypeIsUnsupportedMediaType() throws Exception {
-        mockMvc.perform(post("/auth/register").contentType(MediaType.TEXT_PLAIN).content(body(Map.of())))
+        mockMvc.perform(
+                        post("/auth/register")
+                                .contentType(MediaType.TEXT_PLAIN)
+                                .content(body(Map.of())))
                 .andExpect(status().isUnsupportedMediaType())
                 .andExpect(jsonPath("$.message").value("Unsupported content type."));
 
@@ -281,11 +300,19 @@ class AuthRegistrationTest extends TestcontainersConfig {
     void hostAndEventAreSavedBeforeEmailIsSent() throws Exception {
         JdbcTemplate jdbc = new JdbcTemplate(dataSource);
         List<Long> countsAtSend = new ArrayList<>();
-        doAnswer(invocation -> {
-            countsAtSend.add(jdbc.queryForObject("SELECT count(*) FROM relay_app.host", Long.class));
-            countsAtSend.add(jdbc.queryForObject("SELECT count(*) FROM relay_app.event_log", Long.class));
-            return invocation.callRealMethod();
-        }).when(emailService).sendMail(any());
+        doAnswer(
+                        invocation -> {
+                            countsAtSend.add(
+                                    jdbc.queryForObject(
+                                            "SELECT count(*) FROM relay_app.host", Long.class));
+                            countsAtSend.add(
+                                    jdbc.queryForObject(
+                                            "SELECT count(*) FROM relay_app.event_log",
+                                            Long.class));
+                            return invocation.callRealMethod();
+                        })
+                .when(emailService)
+                .sendMail(any());
 
         register(body(Map.of())).andExpect(status().isAccepted());
 
@@ -298,7 +325,9 @@ class AuthRegistrationTest extends TestcontainersConfig {
 
         register(body(Map.of()))
                 .andExpect(status().isInternalServerError())
-                .andExpect(jsonPath("$.message").value("Something went wrong, please try again later"));
+                .andExpect(
+                        jsonPath("$.message")
+                                .value("Something went wrong, please try again later"));
 
         assertThat(userRepository.count()).isZero();
         assertThat(hostRepository.count()).isZero();
@@ -319,15 +348,17 @@ class AuthRegistrationTest extends TestcontainersConfig {
         register(body(Map.of()), "fe80::1%1").andExpect(status().isAccepted());
 
         JUser user = userRepository.findAll().getFirst();
-        assertThat(hostRepository.findByUserAndIpAddress(user, InetAddress.ofLiteral("fe80::1"))).isPresent();
+        assertThat(hostRepository.findByUserAndIpAddress(user, InetAddress.ofLiteral("fe80::1")))
+                .isPresent();
     }
 
     @Test
     void textOnlyClientIsNotAcceptableBeforeAnythingIsSaved() throws Exception {
-        mockMvc.perform(post("/auth/register")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .accept(MediaType.TEXT_PLAIN)
-                        .content(body(Map.of())))
+        mockMvc.perform(
+                        post("/auth/register")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .accept(MediaType.TEXT_PLAIN)
+                                .content(body(Map.of())))
                 .andExpect(status().isNotAcceptable())
                 .andExpect(jsonPath("$.message").value("Not acceptable."));
 
@@ -366,29 +397,36 @@ class AuthRegistrationTest extends TestcontainersConfig {
     }
 
     private ResultActions register(String body, String ipAddress) throws Exception {
-        return mockMvc.perform(post("/auth/register")
-                .with(request -> {
-                    request.setRemoteAddr(ipAddress);
-                    return request;
-                })
-                .header(HttpHeaders.USER_AGENT, "AuthRegistrationTest")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(body));
+        return mockMvc.perform(
+                post("/auth/register")
+                        .with(request -> {
+                            request.setRemoteAddr(ipAddress);
+                            return request;
+                        })
+                        .header(HttpHeaders.USER_AGENT, "AuthRegistrationTest")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body));
     }
 
     private static String body(Map<String, String> changes) {
-        Map<String, String> fields = new HashMap<>(Map.of(
-                "username", "jdoe",
-                "password", PASSWORD,
-                "confirmPassword", PASSWORD,
-                "firstName", "John",
-                "lastName", "Doe",
-                "email", "jdoe@example.com"));
+        Map<String, String> fields =
+                new HashMap<>(
+                        Map.of(
+                                "username", "jdoe",
+                                "password", PASSWORD,
+                                "confirmPassword", PASSWORD,
+                                "firstName", "John",
+                                "lastName", "Doe",
+                                "email", "jdoe@example.com"));
         fields.putAll(changes);
         return new ObjectMapper().writeValueAsString(fields);
     }
 
     private static String latestEmail() {
-        return RestClient.create(mailpitApiUrl()).get().uri("/message/latest").retrieve().body(String.class);
+        return RestClient.create(mailpitApiUrl())
+                .get()
+                .uri("/message/latest")
+                .retrieve()
+                .body(String.class);
     }
 }

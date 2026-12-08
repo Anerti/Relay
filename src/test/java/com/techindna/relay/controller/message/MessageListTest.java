@@ -42,23 +42,17 @@ class MessageListTest extends TestcontainersConfig {
     private static final String CLIENT_IP = "203.0.113.7";
     private static final String USER_AGENT = "RelayTest/1.0";
 
-    @Autowired
-    private MockMvc mockMvc;
+    @Autowired private MockMvc mockMvc;
 
-    @Autowired
-    private UserRepository userRepository;
+    @Autowired private UserRepository userRepository;
 
-    @Autowired
-    private MessageRepository messageRepository;
+    @Autowired private MessageRepository messageRepository;
 
-    @Autowired
-    private HostRepository hostRepository;
+    @Autowired private HostRepository hostRepository;
 
-    @Autowired
-    private EventLogRepository eventLogRepository;
+    @Autowired private EventLogRepository eventLogRepository;
 
-    @Autowired
-    private JwtTokenProvider jwtTokenProvider;
+    @Autowired private JwtTokenProvider jwtTokenProvider;
 
     @BeforeEach
     void clean() {
@@ -103,7 +97,11 @@ class MessageListTest extends TestcontainersConfig {
         createMessage(other, caller, "Two");
         JMessage third = createMessage(caller, other, "Three");
 
-        listMessages(caller.getId().toString(), other.getId().toString(), "?page=2&size=2", tokenFor(caller))
+        listMessages(
+                        caller.getId().toString(),
+                        other.getId().toString(),
+                        "?page=2&size=2",
+                        tokenFor(caller))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data", hasSize(1)))
                 .andExpect(jsonPath("$.data[0].id").value(third.getId().toString()))
@@ -118,7 +116,11 @@ class MessageListTest extends TestcontainersConfig {
         JUser other = createUser("alice", UserRole.GUEST);
         createMessage(caller, other, "One");
 
-        listMessages(caller.getId().toString(), other.getId().toString(), "?page=2", tokenFor(caller))
+        listMessages(
+                        caller.getId().toString(),
+                        other.getId().toString(),
+                        "?page=2",
+                        tokenFor(caller))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data").value(nullValue()))
                 .andExpect(jsonPath("$.meta.total").value(1));
@@ -131,7 +133,11 @@ class MessageListTest extends TestcontainersConfig {
         JMessage first = createMessage(caller, other, "One");
         JMessage second = createMessage(other, caller, "Two");
 
-        listMessages(caller.getId().toString(), other.getId().toString(), "?order=desc", tokenFor(caller))
+        listMessages(
+                        caller.getId().toString(),
+                        other.getId().toString(),
+                        "?order=desc",
+                        tokenFor(caller))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data[0].id").value(second.getId().toString()))
                 .andExpect(jsonPath("$.data[1].id").value(first.getId().toString()));
@@ -161,7 +167,11 @@ class MessageListTest extends TestcontainersConfig {
     void nonNumericPageIsBadRequest() throws Exception {
         JUser caller = createUser("jdoe", UserRole.GUEST);
 
-        listMessages(caller.getId().toString(), caller.getId().toString(), "?page=abc", tokenFor(caller))
+        listMessages(
+                        caller.getId().toString(),
+                        caller.getId().toString(),
+                        "?page=abc",
+                        tokenFor(caller))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value("Invalid parameter: page"));
 
@@ -178,7 +188,9 @@ class MessageListTest extends TestcontainersConfig {
 
         listMessages(caller.getId().toString(), other.getId().toString(), tokenFor(caller))
                 .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.message").value("This account is locked and cannot view messages."))
+                .andExpect(
+                        jsonPath("$.message")
+                                .value("This account is locked and cannot view messages."))
                 .andExpect(jsonPath("$.data").doesNotExist());
 
         assertBlockedViewLogged(caller, "[MESSAGE]: View failed due to locked account");
@@ -189,15 +201,21 @@ class MessageListTest extends TestcontainersConfig {
         JUser caller = createUser("jdoe", UserRole.GUEST);
         JUser other = createUser("alice", UserRole.GUEST);
         createMessage(other, caller, "Hi John");
-        hostRepository.saveAndFlush(JHost.builder()
-                .user(caller)
-                .ipAddress(InetAddress.ofLiteral(CLIENT_IP))
-                .status(HostStatus.BANNED)
-                .build());
+        hostRepository.saveAndFlush(
+                JHost.builder()
+                        .user(caller)
+                        .ipAddress(InetAddress.ofLiteral(CLIENT_IP))
+                        .status(HostStatus.BANNED)
+                        .build());
 
         listMessages(caller.getId().toString(), other.getId().toString(), tokenFor(caller))
                 .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.message").value("Host " + CLIENT_IP + " is banned from accessing this account"))
+                .andExpect(
+                        jsonPath("$.message")
+                                .value(
+                                        "Host "
+                                                + CLIENT_IP
+                                                + " is banned from accessing this account"))
                 .andExpect(jsonPath("$.data").doesNotExist());
 
         assertBlockedViewLogged(caller, "[MESSAGE]: View failed due to banned host");
@@ -224,13 +242,17 @@ class MessageListTest extends TestcontainersConfig {
         listMessages(caller.getId().toString(), other.getId().toString(), tokenFor(caller))
                 .andExpect(status().isOk());
 
-        JHost host = hostRepository.findByUserAndIpAddress(caller, InetAddress.ofLiteral(CLIENT_IP)).orElseThrow();
+        JHost host =
+                hostRepository
+                        .findByUserAndIpAddress(caller, InetAddress.ofLiteral(CLIENT_IP))
+                        .orElseThrow();
         assertThat(hostRepository.count()).isOne();
         assertThat(eventLogRepository.count()).isOne();
         JEventLog event = eventLogRepository.findAll().getFirst();
         assertThat(event.getHost().getId()).isEqualTo(host.getId());
         assertThat(event.getSeverity()).isEqualTo(EventLogSeverity.INFO);
-        assertThat(event.getDescription()).isEqualTo("[MESSAGE]: Conversation read with " + other.getId());
+        assertThat(event.getDescription())
+                .isEqualTo("[MESSAGE]: Conversation read with " + other.getId());
         assertThat(event.getUserAgent()).isEqualTo(USER_AGENT);
     }
 
@@ -415,10 +437,14 @@ class MessageListTest extends TestcontainersConfig {
         JUser other = createUser("alice", UserRole.GUEST);
         createMessage(caller, other, "Hi Alice");
 
-        listMessages(caller.getId().toString(), other.getId().toString(),
-                jwtTokenProvider.generateToken(caller.getId().toString(), null, CLIENT_IP))
+        listMessages(
+                        caller.getId().toString(),
+                        other.getId().toString(),
+                        jwtTokenProvider.generateToken(caller.getId().toString(), null, CLIENT_IP))
                 .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.message").value("Insufficient privileges to access this resource"));
+                .andExpect(
+                        jsonPath("$.message")
+                                .value("Insufficient privileges to access this resource"));
 
         assertNothingRecorded();
     }
@@ -453,8 +479,13 @@ class MessageListTest extends TestcontainersConfig {
         JUser caller = createUser("jdoe", UserRole.GUEST);
         JUser other = createUser("alice", UserRole.GUEST);
 
-        perform(get("/users/{callerId}/messages/users/{userId}", caller.getId(), other.getId())
-                .accept(MediaType.TEXT_PLAIN), tokenFor(caller))
+        perform(
+                        get(
+                                        "/users/{callerId}/messages/users/{userId}",
+                                        caller.getId(),
+                                        other.getId())
+                                .accept(MediaType.TEXT_PLAIN),
+                        tokenFor(caller))
                 .andExpect(status().isNotAcceptable())
                 .andExpect(jsonPath("$.message").value("Not acceptable."));
 
@@ -481,10 +512,15 @@ class MessageListTest extends TestcontainersConfig {
         JUser caller = createUser("jdoe", UserRole.GUEST);
         JUser other = createUser("alice", UserRole.GUEST);
 
-        listMessages(caller.getId().toString(), other.getId().toString(),
-                jwtTokenProvider.generateToken(caller.getId().toString(), "GUEST", "198.51.100.1"))
+        listMessages(
+                        caller.getId().toString(),
+                        other.getId().toString(),
+                        jwtTokenProvider.generateToken(
+                                caller.getId().toString(), "GUEST", "198.51.100.1"))
                 .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.message").value("Cannot access this resource from the current IP address."));
+                .andExpect(
+                        jsonPath("$.message")
+                                .value("Cannot access this resource from the current IP address."));
 
         assertNothingRecorded();
     }
@@ -510,7 +546,10 @@ class MessageListTest extends TestcontainersConfig {
     }
 
     private void assertBlockedViewLogged(JUser caller, String description) {
-        JHost host = hostRepository.findByUserAndIpAddress(caller, InetAddress.ofLiteral(CLIENT_IP)).orElseThrow();
+        JHost host =
+                hostRepository
+                        .findByUserAndIpAddress(caller, InetAddress.ofLiteral(CLIENT_IP))
+                        .orElseThrow();
         assertThat(eventLogRepository.count()).isOne();
         JEventLog event = eventLogRepository.findAll().getFirst();
         assertThat(event.getHost().getId()).isEqualTo(host.getId());
@@ -524,30 +563,34 @@ class MessageListTest extends TestcontainersConfig {
     }
 
     private JUser createUser(String username, UserRole role) {
-        return userRepository.saveAndFlush(JUser.builder()
-                .username(username)
-                .password("hash")
-                .firstName("John")
-                .lastName("Doe")
-                .email(username + "@example.com")
-                .verified(true)
-                .role(role)
-                .build());
+        return userRepository.saveAndFlush(
+                JUser.builder()
+                        .username(username)
+                        .password("hash")
+                        .firstName("John")
+                        .lastName("Doe")
+                        .email(username + "@example.com")
+                        .verified(true)
+                        .role(role)
+                        .build());
     }
 
     private JMessage createMessage(JUser sender, JUser receiver, String content) {
-        return messageRepository.saveAndFlush(JMessage.builder()
-                .senderId(sender.getId())
-                .receiver(receiver)
-                .content(content)
-                .build());
+        return messageRepository.saveAndFlush(
+                JMessage.builder()
+                        .senderId(sender.getId())
+                        .receiver(receiver)
+                        .content(content)
+                        .build());
     }
 
     private String tokenFor(JUser user) {
-        return jwtTokenProvider.generateToken(user.getId().toString(), user.getRole().name(), CLIENT_IP);
+        return jwtTokenProvider.generateToken(
+                user.getId().toString(), user.getRole().name(), CLIENT_IP);
     }
 
-    private ResultActions listMessages(String callerId, String userId, String token) throws Exception {
+    private ResultActions listMessages(String callerId, String userId, String token)
+            throws Exception {
         return perform(get("/users/{callerId}/messages/users/{userId}", callerId, userId), token);
     }
 
@@ -556,9 +599,10 @@ class MessageListTest extends TestcontainersConfig {
         return perform(get("/users/" + callerId + "/messages/users/" + userId + query), token);
     }
 
-    private ResultActions perform(MockHttpServletRequestBuilder builder, String token) throws Exception {
-        return mockMvc.perform(builder
-                .with(request -> {
+    private ResultActions perform(MockHttpServletRequestBuilder builder, String token)
+            throws Exception {
+        return mockMvc.perform(
+                builder.with(request -> {
                     request.setRemoteAddr(CLIENT_IP);
                     request.addHeader(HttpHeaders.USER_AGENT, USER_AGENT);
                     if (token != null) {

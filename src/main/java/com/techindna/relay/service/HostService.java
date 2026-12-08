@@ -44,11 +44,14 @@ public class HostService {
     private final EntityManager entityManager;
 
     @Transactional(readOnly = true)
-    public PageResponse<Host> listHosts(UUID userId, String order, int page, int size, Authentication authentication) {
+    public PageResponse<Host> listHosts(
+            UUID userId, String order, int page, int size, Authentication authentication) {
         dataValidator.validatePagination(page, size);
 
-        JUser user = userRepository.findById(userId)
-                .orElseThrow(() -> new NotFoundException("User not found"));
+        JUser user =
+                userRepository
+                        .findById(userId)
+                        .orElseThrow(() -> new NotFoundException("User not found"));
 
         RBACRules.authorize(
                 RBACRules.roleOf(authentication),
@@ -56,37 +59,52 @@ public class HostService {
                 user.getRole(),
                 user.getId());
 
-        PageRequest pageable = PageRequest.of(
-                page - 1,
-                size,
-                Sort.by(
-                        "asc".equalsIgnoreCase(order) ?
-                                Sort.Direction.ASC :
-                                Sort.Direction.DESC,
-                        "lastSeenAt", "id"));
+        PageRequest pageable =
+                PageRequest.of(
+                        page - 1,
+                        size,
+                        Sort.by(
+                                "asc".equalsIgnoreCase(order)
+                                        ? Sort.Direction.ASC
+                                        : Sort.Direction.DESC,
+                                "lastSeenAt",
+                                "id"));
 
-        return hostMapper.toPageResponse(hostRepository.findByUserId(user.getId(), pageable), page, size);
+        return hostMapper.toPageResponse(
+                hostRepository.findByUserId(user.getId(), pageable), page, size);
     }
 
     @Transactional
-    public Host updateHostStatus(UUID userId, UUID hostId, UpdateHostInput input,
-            Authentication authentication, HttpServletRequest request) {
+    public Host updateHostStatus(
+            UUID userId,
+            UUID hostId,
+            UpdateHostInput input,
+            Authentication authentication,
+            HttpServletRequest request) {
         HostStatus status = hostValidator.validateUpdate(input);
 
-        JUser caller = userRepository.findById(UUID.fromString(authentication.getName()))
-                .orElseThrow(() -> new NotFoundException("User not found"));
+        JUser caller =
+                userRepository
+                        .findById(UUID.fromString(authentication.getName()))
+                        .orElseThrow(() -> new NotFoundException("User not found"));
 
-        JUser user = userRepository.findById(userId)
-                .orElseThrow(() -> new NotFoundException("User not found"));
+        JUser user =
+                userRepository
+                        .findById(userId)
+                        .orElseThrow(() -> new NotFoundException("User not found"));
 
-        RBACRules.authorize(RBACRules.roleOf(authentication), caller.getId(), user.getRole(), user.getId());
+        RBACRules.authorize(
+                RBACRules.roleOf(authentication), caller.getId(), user.getRole(), user.getId());
 
-        JHost host = hostRepository.findByIdAndUserId(hostId, user.getId())
-                .orElseThrow(() -> new NotFoundException("Host not found"));
+        JHost host =
+                hostRepository
+                        .findByIdAndUserId(hostId, user.getId())
+                        .orElseThrow(() -> new NotFoundException("Host not found"));
 
         if (status == HostStatus.BANNED
                 && caller.getId().equals(user.getId())
-                && host.getIpAddress().equals(InetAddress.ofLiteral(clientDataConfig.ipAddress(request)))) {
+                && host.getIpAddress()
+                        .equals(InetAddress.ofLiteral(clientDataConfig.ipAddress(request)))) {
             throw new UnprocessableContentException("You cannot ban the host you are using");
         }
 
@@ -98,7 +116,9 @@ public class HostService {
             hostEventService.logEvent(
                     hostEventService.recordHost(caller, request),
                     EventLogSeverity.INFO,
-                    "[HOST]: Host " + host.getIpAddress().getHostAddress() + " "
+                    "[HOST]: Host "
+                            + host.getIpAddress().getHostAddress()
+                            + " "
                             + status.name().toLowerCase(Locale.ROOT),
                     request);
 

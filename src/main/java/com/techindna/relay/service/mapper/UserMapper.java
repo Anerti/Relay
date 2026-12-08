@@ -47,8 +47,6 @@ public class UserMapper {
         List<User> data = users.getContent().stream().map(this::toDomain).toList();
 
         return new PageResponse<>(
-                data.isEmpty() ? null : data,
-                new Meta(page, size, users.getTotalElements())
-        );
+                data.isEmpty() ? null : data, new Meta(page, size, users.getTotalElements()));
     }
 }

@@ -50,7 +50,8 @@ public class RegistrationService {
         }
 
         JHost host = hostEventService.recordHost(user, request);
-        hostEventService.logEvent(host, EventLogSeverity.INFO, "[REGISTRATION]: Account registered", request);
+        hostEventService.logEvent(
+                host, EventLogSeverity.INFO, "[REGISTRATION]: Account registered", request);
 
         verificationEmailService.sendRegistrationVerification(user, request);
 

@@ -46,20 +46,15 @@ class UserUpdateTest extends TestcontainersConfig {
     private static final String NAME_FORMAT =
             " must contain only letters, with single spaces, apostrophes, or hyphens between words";
 
-    @Autowired
-    private MockMvc mockMvc;
+    @Autowired private MockMvc mockMvc;
 
-    @Autowired
-    private UserRepository userRepository;
+    @Autowired private UserRepository userRepository;
 
-    @Autowired
-    private HostRepository hostRepository;
+    @Autowired private HostRepository hostRepository;
 
-    @Autowired
-    private EventLogRepository eventLogRepository;
+    @Autowired private EventLogRepository eventLogRepository;
 
-    @Autowired
-    private JwtTokenProvider jwtTokenProvider;
+    @Autowired private JwtTokenProvider jwtTokenProvider;
 
     @BeforeEach
     void clean() {
@@ -96,9 +91,17 @@ class UserUpdateTest extends TestcontainersConfig {
     void guestUpdatesEveryField() throws Exception {
         JUser user = createUser("jdoe", UserRole.GUEST);
 
-        updateUser(user.getId().toString(),
-                body(Map.of("username", "jsmith", "firstName", "Jane", "lastName", "Smith")),
-                tokenFor(user))
+        updateUser(
+                        user.getId().toString(),
+                        body(
+                                Map.of(
+                                        "username",
+                                        "jsmith",
+                                        "firstName",
+                                        "Jane",
+                                        "lastName",
+                                        "Smith")),
+                        tokenFor(user))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.username").value("jsmith"))
                 .andExpect(jsonPath("$.firstName").value("Jane"))
@@ -136,9 +139,10 @@ class UserUpdateTest extends TestcontainersConfig {
     void namesAreTrimmed() throws Exception {
         JUser user = createUser("jdoe", UserRole.GUEST);
 
-        updateUser(user.getId().toString(),
-                body(Map.of("firstName", "  maría ", "lastName", " de la Cruz  ")),
-                tokenFor(user))
+        updateUser(
+                        user.getId().toString(),
+                        body(Map.of("firstName", "  maría ", "lastName", " de la Cruz  ")),
+                        tokenFor(user))
                 .andExpect(status().isOk());
 
         JUser updated = reload(user);
@@ -160,7 +164,10 @@ class UserUpdateTest extends TestcontainersConfig {
         JUser user = createUser("jdoe", UserRole.GUEST);
         createUser("jane", UserRole.GUEST);
 
-        updateUser(user.getId().toString(), body(Map.of("username", "Jane", "firstName", "Jonathan")), tokenFor(user))
+        updateUser(
+                        user.getId().toString(),
+                        body(Map.of("username", "Jane", "firstName", "Jonathan")),
+                        tokenFor(user))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.message").value("Cannot use this username"));
 
@@ -178,7 +185,10 @@ class UserUpdateTest extends TestcontainersConfig {
         updateUser(user.getId().toString(), body(Map.of("username", "jsmith")), tokenFor(user))
                 .andExpect(status().isOk());
 
-        JHost host = hostRepository.findByUserAndIpAddress(user, InetAddress.ofLiteral(CLIENT_IP)).orElseThrow();
+        JHost host =
+                hostRepository
+                        .findByUserAndIpAddress(user, InetAddress.ofLiteral(CLIENT_IP))
+                        .orElseThrow();
         assertThat(eventLogRepository.count()).isOne();
         JEventLog event = eventLogRepository.findAll().getFirst();
         assertThat(event.getHost().getId()).isEqualTo(host.getId());
@@ -194,16 +204,18 @@ class UserUpdateTest extends TestcontainersConfig {
                 .andExpect(status().isOk());
 
         assertThat(hostRepository.count()).isOne();
-        assertThat(eventLogRepository.findAll().getFirst().getDescription()).isEqualTo("[PROFILE]: Profile data changed");
+        assertThat(eventLogRepository.findAll().getFirst().getDescription())
+                .isEqualTo("[PROFILE]: Profile data changed");
     }
 
     @Test
     void unchangedProfileIsNotLogged() throws Exception {
         JUser user = createUser("jdoe", UserRole.GUEST);
 
-        updateUser(user.getId().toString(),
-                body(Map.of("username", "JDOE", "firstName", " John ", "lastName", "Doe")),
-                tokenFor(user))
+        updateUser(
+                        user.getId().toString(),
+                        body(Map.of("username", "JDOE", "firstName", " John ", "lastName", "Doe")),
+                        tokenFor(user))
                 .andExpect(status().isOk());
 
         assertThat(hostRepository.count()).isZero();
@@ -217,16 +229,28 @@ class UserUpdateTest extends TestcontainersConfig {
         ExecutorService pool = Executors.newFixedThreadPool(2);
         CountDownLatch start = new CountDownLatch(1);
 
-        Future<Integer> first = pool.submit(() -> {
-            start.await();
-            return updateUser(user.getId().toString(), body(Map.of("firstName", "Jane")), token)
-                    .andReturn().getResponse().getStatus();
-        });
-        Future<Integer> last = pool.submit(() -> {
-            start.await();
-            return updateUser(user.getId().toString(), body(Map.of("lastName", "Smith")), token)
-                    .andReturn().getResponse().getStatus();
-        });
+        Future<Integer> first =
+                pool.submit(() -> {
+                    start.await();
+                    return updateUser(
+                                    user.getId().toString(),
+                                    body(Map.of("firstName", "Jane")),
+                                    token)
+                            .andReturn()
+                            .getResponse()
+                            .getStatus();
+                });
+        Future<Integer> last =
+                pool.submit(() -> {
+                    start.await();
+                    return updateUser(
+                                    user.getId().toString(),
+                                    body(Map.of("lastName", "Smith")),
+                                    token)
+                            .andReturn()
+                            .getResponse()
+                            .getStatus();
+                });
         start.countDown();
 
         assertThat(first.get()).isEqualTo(200);
@@ -242,7 +266,10 @@ class UserUpdateTest extends TestcontainersConfig {
     void nullFieldsLeaveUserUnchanged() throws Exception {
         JUser user = createUser("jdoe", UserRole.GUEST);
 
-        updateUser(user.getId().toString(), "{\"username\":null,\"firstName\":null,\"lastName\":null}", tokenFor(user))
+        updateUser(
+                        user.getId().toString(),
+                        "{\"username\":null,\"firstName\":null,\"lastName\":null}",
+                        tokenFor(user))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.username").value("jdoe"))
                 .andExpect(jsonPath("$.firstName").value("John"))
@@ -253,10 +280,21 @@ class UserUpdateTest extends TestcontainersConfig {
     void unknownFieldsAreIgnored() throws Exception {
         JUser user = createUser("jdoe", UserRole.GUEST);
 
-        updateUser(user.getId().toString(),
-                body(Map.of("firstName", "Jo", "email", "evil@example.com", "role", "superuser",
-                        "password", "x", "status", "locked")),
-                tokenFor(user))
+        updateUser(
+                        user.getId().toString(),
+                        body(
+                                Map.of(
+                                        "firstName",
+                                        "Jo",
+                                        "email",
+                                        "evil@example.com",
+                                        "role",
+                                        "superuser",
+                                        "password",
+                                        "x",
+                                        "status",
+                                        "locked")),
+                        tokenFor(user))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.firstName").value("Jo"))
                 .andExpect(jsonPath("$.email").value("jdoe@example.com"))
@@ -273,8 +311,10 @@ class UserUpdateTest extends TestcontainersConfig {
     void tokenWithoutRoleUpdatesOwnProfile() throws Exception {
         JUser user = createUser("jdoe", UserRole.GUEST);
 
-        updateUser(user.getId().toString(), body(Map.of("firstName", "Jonathan")),
-                jwtTokenProvider.generateToken(user.getId().toString(), null, CLIENT_IP))
+        updateUser(
+                        user.getId().toString(),
+                        body(Map.of("firstName", "Jonathan")),
+                        jwtTokenProvider.generateToken(user.getId().toString(), null, CLIENT_IP))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.firstName").value("Jonathan"));
     }
@@ -287,22 +327,31 @@ class UserUpdateTest extends TestcontainersConfig {
 
         updateUser(user.getId().toString(), body(Map.of("username", "jsmith")), tokenFor(user))
                 .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.message").value("Verify your email address before updating your profile."));
+                .andExpect(
+                        jsonPath("$.message")
+                                .value("Verify your email address before updating your profile."));
 
         assertThat(reload(user).getUsername()).isEqualTo("jdoe");
-        JHost host = hostRepository.findByUserAndIpAddress(user, InetAddress.ofLiteral(CLIENT_IP)).orElseThrow();
+        JHost host =
+                hostRepository
+                        .findByUserAndIpAddress(user, InetAddress.ofLiteral(CLIENT_IP))
+                        .orElseThrow();
         assertThat(eventLogRepository.count()).isOne();
         JEventLog event = eventLogRepository.findAll().getFirst();
         assertThat(event.getHost().getId()).isEqualTo(host.getId());
         assertThat(event.getSeverity()).isEqualTo(EventLogSeverity.MEDIUM);
-        assertThat(event.getDescription()).isEqualTo("[PROFILE]: Update failed due to unverified account");
+        assertThat(event.getDescription())
+                .isEqualTo("[PROFILE]: Update failed due to unverified account");
     }
 
     @Test
     void superuserUpdatesOwnProfile() throws Exception {
         JUser superuser = createUser("admin", UserRole.SUPERUSER);
 
-        updateUser(superuser.getId().toString(), body(Map.of("firstName", "Adam")), tokenFor(superuser))
+        updateUser(
+                        superuser.getId().toString(),
+                        body(Map.of("firstName", "Adam")),
+                        tokenFor(superuser))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.firstName").value("Adam"))
                 .andExpect(jsonPath("$.role").value("superuser"));
@@ -336,7 +385,10 @@ class UserUpdateTest extends TestcontainersConfig {
     void otherUnknownIdIsForbidden() throws Exception {
         JUser user = createUser("jdoe", UserRole.GUEST);
 
-        updateUser(UUID.randomUUID().toString(), body(Map.of("firstName", "Jonathan")), tokenFor(user))
+        updateUser(
+                        UUID.randomUUID().toString(),
+                        body(Map.of("firstName", "Jonathan")),
+                        tokenFor(user))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.message").value(FORBIDDEN));
     }
@@ -364,7 +416,8 @@ class UserUpdateTest extends TestcontainersConfig {
 
     @Test
     void tooLongFirstNameIsUnprocessable() throws Exception {
-        assertUnprocessable("firstName", "J" + "a".repeat(100), "firstName must not exceed 100 characters");
+        assertUnprocessable(
+                "firstName", "J" + "a".repeat(100), "firstName must not exceed 100 characters");
     }
 
     @Test
@@ -374,7 +427,8 @@ class UserUpdateTest extends TestcontainersConfig {
 
     @Test
     void tooLongLastNameIsUnprocessable() throws Exception {
-        assertUnprocessable("lastName", "D" + "a".repeat(100), "lastName must not exceed 100 characters");
+        assertUnprocessable(
+                "lastName", "D" + "a".repeat(100), "lastName must not exceed 100 characters");
     }
 
     @Test
@@ -400,7 +454,10 @@ class UserUpdateTest extends TestcontainersConfig {
     void missingBodyIsBadRequest() throws Exception {
         JUser user = createUser("jdoe", UserRole.GUEST);
 
-        perform(patch("/users/{userId}", user.getId()).contentType(MediaType.APPLICATION_JSON), tokenFor(user))
+        perform(
+                        patch("/users/{userId}", user.getId())
+                                .contentType(MediaType.APPLICATION_JSON),
+                        tokenFor(user))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value("Request body is missing or malformed."));
     }
@@ -409,10 +466,11 @@ class UserUpdateTest extends TestcontainersConfig {
     void wrongContentTypeIsUnsupported() throws Exception {
         JUser user = createUser("jdoe", UserRole.GUEST);
 
-        perform(patch("/users/{userId}", user.getId())
-                        .contentType(MediaType.TEXT_PLAIN)
-                        .content("firstName=Jonathan"),
-                tokenFor(user))
+        perform(
+                        patch("/users/{userId}", user.getId())
+                                .contentType(MediaType.TEXT_PLAIN)
+                                .content("firstName=Jonathan"),
+                        tokenFor(user))
                 .andExpect(status().isUnsupportedMediaType())
                 .andExpect(jsonPath("$.message").value("Unsupported content type."));
     }
@@ -421,10 +479,11 @@ class UserUpdateTest extends TestcontainersConfig {
     void mergePatchContentTypeIsUnsupported() throws Exception {
         JUser user = createUser("jdoe", UserRole.GUEST);
 
-        perform(patch("/users/{userId}", user.getId())
-                        .contentType("application/merge-patch+json")
-                        .content(body(Map.of("firstName", "Jonathan"))),
-                tokenFor(user))
+        perform(
+                        patch("/users/{userId}", user.getId())
+                                .contentType("application/merge-patch+json")
+                                .content(body(Map.of("firstName", "Jonathan"))),
+                        tokenFor(user))
                 .andExpect(status().isUnsupportedMediaType())
                 .andExpect(jsonPath("$.message").value("Unsupported content type."));
 
@@ -435,11 +494,12 @@ class UserUpdateTest extends TestcontainersConfig {
     void acceptWithoutJsonIsNotAcceptableAndChangesNothing() throws Exception {
         JUser user = createUser("jdoe", UserRole.GUEST);
 
-        perform(patch("/users/{userId}", user.getId())
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .accept(MediaType.TEXT_PLAIN)
-                        .content(body(Map.of("firstName", "Jonathan"))),
-                tokenFor(user))
+        perform(
+                        patch("/users/{userId}", user.getId())
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .accept(MediaType.TEXT_PLAIN)
+                                .content(body(Map.of("firstName", "Jonathan"))),
+                        tokenFor(user))
                 .andExpect(status().isNotAcceptable())
                 .andExpect(jsonPath("$.message").value("Not acceptable."));
 
@@ -472,8 +532,10 @@ class UserUpdateTest extends TestcontainersConfig {
     void tokenWithoutSubjectIsUnauthorized() throws Exception {
         JUser user = createUser("jdoe", UserRole.GUEST);
 
-        updateUser(user.getId().toString(), body(Map.of("firstName", "Jonathan")),
-                jwtTokenProvider.generateToken(null, "GUEST", CLIENT_IP))
+        updateUser(
+                        user.getId().toString(),
+                        body(Map.of("firstName", "Jonathan")),
+                        jwtTokenProvider.generateToken(null, "GUEST", CLIENT_IP))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.message").value("Authentication required."));
 
@@ -484,10 +546,15 @@ class UserUpdateTest extends TestcontainersConfig {
     void tokenFromAnotherIpIsForbidden() throws Exception {
         JUser user = createUser("jdoe", UserRole.GUEST);
 
-        updateUser(user.getId().toString(), body(Map.of("firstName", "Jonathan")),
-                jwtTokenProvider.generateToken(user.getId().toString(), "GUEST", "198.51.100.1"))
+        updateUser(
+                        user.getId().toString(),
+                        body(Map.of("firstName", "Jonathan")),
+                        jwtTokenProvider.generateToken(
+                                user.getId().toString(), "GUEST", "198.51.100.1"))
                 .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.message").value("Cannot access this resource from the current IP address."));
+                .andExpect(
+                        jsonPath("$.message")
+                                .value("Cannot access this resource from the current IP address."));
 
         assertThat(reload(user).getFirstName()).isEqualTo("John");
     }
@@ -514,15 +581,16 @@ class UserUpdateTest extends TestcontainersConfig {
     }
 
     private JUser createUser(String username, UserRole role) {
-        return userRepository.saveAndFlush(JUser.builder()
-                .username(username)
-                .password("hash")
-                .firstName("John")
-                .lastName("Doe")
-                .email(username + "@example.com")
-                .verified(true)
-                .role(role)
-                .build());
+        return userRepository.saveAndFlush(
+                JUser.builder()
+                        .username(username)
+                        .password("hash")
+                        .firstName("John")
+                        .lastName("Doe")
+                        .email(username + "@example.com")
+                        .verified(true)
+                        .role(role)
+                        .build());
     }
 
     private JUser reload(JUser user) {
@@ -530,7 +598,8 @@ class UserUpdateTest extends TestcontainersConfig {
     }
 
     private String tokenFor(JUser user) {
-        return jwtTokenProvider.generateToken(user.getId().toString(), user.getRole().name(), CLIENT_IP);
+        return jwtTokenProvider.generateToken(
+                user.getId().toString(), user.getRole().name(), CLIENT_IP);
     }
 
     private static String body(Map<String, String> fields) {
@@ -538,14 +607,17 @@ class UserUpdateTest extends TestcontainersConfig {
     }
 
     private ResultActions updateUser(String userId, String body, String token) throws Exception {
-        return perform(patch("/users/{userId}", userId)
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(body), token);
+        return perform(
+                patch("/users/{userId}", userId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body),
+                token);
     }
 
-    private ResultActions perform(MockHttpServletRequestBuilder builder, String token) throws Exception {
-        return mockMvc.perform(builder
-                .with(request -> {
+    private ResultActions perform(MockHttpServletRequestBuilder builder, String token)
+            throws Exception {
+        return mockMvc.perform(
+                builder.with(request -> {
                     request.setRemoteAddr(CLIENT_IP);
                     if (token != null) {
                         request.addHeader(HttpHeaders.AUTHORIZATION, "Bearer " + token);

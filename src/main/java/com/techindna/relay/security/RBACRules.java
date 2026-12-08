@@ -18,18 +18,22 @@ public final class RBACRules {
                 .filter(Objects::nonNull)
                 .filter(authority -> authority.startsWith(ROLE_PREFIX))
                 .map(authority -> authority.substring(ROLE_PREFIX.length()))
-                .flatMap(role -> Arrays.stream(UserRole.values()).filter(value -> value.name().equals(role)))
+                .flatMap(role ->
+                        Arrays.stream(UserRole.values()).filter(value -> value.name().equals(role)))
                 .findFirst()
-                .orElseThrow(() -> new ForbiddenException("Insufficient privileges to access this resource"));
+                .orElseThrow(() ->
+                        new ForbiddenException("Insufficient privileges to access this resource"));
     }
 
-    private static boolean canAccess(UserRole requesterRole, UUID requesterId, UserRole ownerRole, UUID ownerId) {
+    private static boolean canAccess(
+            UserRole requesterRole, UUID requesterId, UserRole ownerRole, UUID ownerId) {
         return requesterRole == UserRole.SUPERUSER
                 ? ownerRole != UserRole.SUPERUSER || requesterId.equals(ownerId)
                 : requesterRole == UserRole.GUEST && requesterId.equals(ownerId);
     }
 
-    public static void authorize(UserRole requesterRole, UUID requesterId, UserRole ownerRole, UUID ownerId) {
+    public static void authorize(
+            UserRole requesterRole, UUID requesterId, UserRole ownerRole, UUID ownerId) {
         if (!canAccess(requesterRole, requesterId, ownerRole, ownerId)) {
             throw new ForbiddenException("Cannot access this resource.");
         }

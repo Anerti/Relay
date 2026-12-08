@@ -32,20 +32,15 @@ class UserListTest extends TestcontainersConfig {
 
     private static final String CLIENT_IP = "203.0.113.7";
 
-    @Autowired
-    private MockMvc mockMvc;
+    @Autowired private MockMvc mockMvc;
 
-    @Autowired
-    private UserRepository userRepository;
+    @Autowired private UserRepository userRepository;
 
-    @Autowired
-    private HostRepository hostRepository;
+    @Autowired private HostRepository hostRepository;
 
-    @Autowired
-    private EventLogRepository eventLogRepository;
+    @Autowired private EventLogRepository eventLogRepository;
 
-    @Autowired
-    private JwtTokenProvider jwtTokenProvider;
+    @Autowired private JwtTokenProvider jwtTokenProvider;
 
     @BeforeEach
     void clean() {
@@ -197,8 +192,10 @@ class UserListTest extends TestcontainersConfig {
 
         listUsers("/users?search=abc$", admin)
                 .andExpect(status().isUnprocessableContent())
-                .andExpect(jsonPath("$.message")
-                        .value("Search may only contain letters, digits, dot, @, underscore, hyphen, space, and éèê"));
+                .andExpect(
+                        jsonPath("$.message")
+                                .value(
+                                        "Search may only contain letters, digits, dot, @, underscore, hyphen, space, and éèê"));
     }
 
     @Test
@@ -268,7 +265,9 @@ class UserListTest extends TestcontainersConfig {
     void tokenWithoutRoleIsForbidden() throws Exception {
         JUser admin = createUser("admin", UserRole.SUPERUSER);
 
-        perform(get("/users"), jwtTokenProvider.generateToken(admin.getId().toString(), null, CLIENT_IP))
+        perform(
+                        get("/users"),
+                        jwtTokenProvider.generateToken(admin.getId().toString(), null, CLIENT_IP))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.message").value("Insufficient privileges."));
     }
@@ -277,9 +276,14 @@ class UserListTest extends TestcontainersConfig {
     void tokenFromAnotherIpIsForbidden() throws Exception {
         JUser admin = createUser("admin", UserRole.SUPERUSER);
 
-        perform(get("/users"), jwtTokenProvider.generateToken(admin.getId().toString(), "SUPERUSER", "198.51.100.1"))
+        perform(
+                        get("/users"),
+                        jwtTokenProvider.generateToken(
+                                admin.getId().toString(), "SUPERUSER", "198.51.100.1"))
                 .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.message").value("Cannot access this resource from the current IP address."));
+                .andExpect(
+                        jsonPath("$.message")
+                                .value("Cannot access this resource from the current IP address."));
     }
 
     @Test
@@ -300,28 +304,32 @@ class UserListTest extends TestcontainersConfig {
     }
 
     private JUser createUser(String username, UserRole role) {
-        return userRepository.saveAndFlush(JUser.builder()
-                .username(username)
-                .password("hash")
-                .firstName(Character.toUpperCase(username.charAt(0)) + username.substring(1))
-                .lastName("Doe")
-                .email(username + "@example.com")
-                .verified(true)
-                .role(role)
-                .build());
+        return userRepository.saveAndFlush(
+                JUser.builder()
+                        .username(username)
+                        .password("hash")
+                        .firstName(
+                                Character.toUpperCase(username.charAt(0)) + username.substring(1))
+                        .lastName("Doe")
+                        .email(username + "@example.com")
+                        .verified(true)
+                        .role(role)
+                        .build());
     }
 
     private String tokenFor(JUser user) {
-        return jwtTokenProvider.generateToken(user.getId().toString(), user.getRole().name(), CLIENT_IP);
+        return jwtTokenProvider.generateToken(
+                user.getId().toString(), user.getRole().name(), CLIENT_IP);
     }
 
     private ResultActions listUsers(String path, JUser caller) throws Exception {
         return perform(get(path), tokenFor(caller));
     }
 
-    private ResultActions perform(MockHttpServletRequestBuilder builder, String token) throws Exception {
-        return mockMvc.perform(builder
-                .with(request -> {
+    private ResultActions perform(MockHttpServletRequestBuilder builder, String token)
+            throws Exception {
+        return mockMvc.perform(
+                builder.with(request -> {
                     request.setRemoteAddr(CLIENT_IP);
                     if (token != null) {
                         request.addHeader(HttpHeaders.AUTHORIZATION, "Bearer " + token);

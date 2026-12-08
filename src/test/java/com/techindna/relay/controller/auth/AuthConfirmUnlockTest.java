@@ -40,23 +40,17 @@ class AuthConfirmUnlockTest extends TestcontainersConfig {
     private static final String USER_AGENT = "AuthConfirmUnlockTest";
     private static final String INVALID_TOKEN = "Invalid or expired token";
 
-    @Autowired
-    private MockMvc mockMvc;
+    @Autowired private MockMvc mockMvc;
 
-    @Autowired
-    private UserRepository userRepository;
+    @Autowired private UserRepository userRepository;
 
-    @Autowired
-    private HostRepository hostRepository;
+    @Autowired private HostRepository hostRepository;
 
-    @Autowired
-    private EventLogRepository eventLogRepository;
+    @Autowired private EventLogRepository eventLogRepository;
 
-    @Autowired
-    private StringRedisTemplate redis;
+    @Autowired private StringRedisTemplate redis;
 
-    @Autowired
-    private VerificationTokenService verificationTokenService;
+    @Autowired private VerificationTokenService verificationTokenService;
 
     @BeforeEach
     void clean() {
@@ -69,16 +63,22 @@ class AuthConfirmUnlockTest extends TestcontainersConfig {
     @Test
     void unlocksLockedAccountAndConsumesToken() throws Exception {
         JUser user = createUser(UserStatus.LOCKED);
-        String token = verificationTokenService.createForUser(user.getId(), VerificationFlow.UNLOCK_ACCOUNT);
+        String token =
+                verificationTokenService.createForUser(
+                        user.getId(), VerificationFlow.UNLOCK_ACCOUNT);
 
         confirm(token)
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.message").value("Account unlocked successfully"));
 
-        assertThat(userRepository.findById(user.getId()).orElseThrow().getStatus()).isEqualTo(UserStatus.ACTIVE);
+        assertThat(userRepository.findById(user.getId()).orElseThrow().getStatus())
+                .isEqualTo(UserStatus.ACTIVE);
         assertThat(redis.keys(TOKEN_PREFIX + "*")).isEmpty();
 
-        JHost host = hostRepository.findByUserAndIpAddress(user, InetAddress.ofLiteral(CLIENT_IP)).orElseThrow();
+        JHost host =
+                hostRepository
+                        .findByUserAndIpAddress(user, InetAddress.ofLiteral(CLIENT_IP))
+                        .orElseThrow();
         assertThat(eventLogRepository.count()).isOne();
         JEventLog event = eventLogRepository.findAll().getFirst();
         assertThat(event.getHost().getId()).isEqualTo(host.getId());
@@ -90,7 +90,9 @@ class AuthConfirmUnlockTest extends TestcontainersConfig {
     @Test
     void replayedTokenIsUnauthorized() throws Exception {
         JUser user = createUser(UserStatus.LOCKED);
-        String token = verificationTokenService.createForUser(user.getId(), VerificationFlow.UNLOCK_ACCOUNT);
+        String token =
+                verificationTokenService.createForUser(
+                        user.getId(), VerificationFlow.UNLOCK_ACCOUNT);
 
         confirm(token).andExpect(status().isOk());
 
@@ -111,13 +113,16 @@ class AuthConfirmUnlockTest extends TestcontainersConfig {
         assertUnauthorized(token);
 
         assertThat(redis.keys(TOKEN_PREFIX + "*")).isEmpty();
-        assertThat(userRepository.findById(user.getId()).orElseThrow().getStatus()).isEqualTo(UserStatus.LOCKED);
+        assertThat(userRepository.findById(user.getId()).orElseThrow().getStatus())
+                .isEqualTo(UserStatus.LOCKED);
     }
 
     @Test
     void tokenOfDeletedUserIsUnauthorized() throws Exception {
         JUser user = createUser(UserStatus.LOCKED);
-        String token = verificationTokenService.createForUser(user.getId(), VerificationFlow.UNLOCK_ACCOUNT);
+        String token =
+                verificationTokenService.createForUser(
+                        user.getId(), VerificationFlow.UNLOCK_ACCOUNT);
         userRepository.deleteAll();
 
         assertUnauthorized(token);
@@ -127,33 +132,44 @@ class AuthConfirmUnlockTest extends TestcontainersConfig {
     @Test
     void accountNoLongerLockedIsForbiddenAndLogged() throws Exception {
         JUser user = createUser(UserStatus.INACTIVE);
-        String token = verificationTokenService.createForUser(user.getId(), VerificationFlow.UNLOCK_ACCOUNT);
+        String token =
+                verificationTokenService.createForUser(
+                        user.getId(), VerificationFlow.UNLOCK_ACCOUNT);
 
         confirm(token)
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.message").value("Account not locked"));
 
-        assertThat(userRepository.findById(user.getId()).orElseThrow().getStatus()).isEqualTo(UserStatus.INACTIVE);
+        assertThat(userRepository.findById(user.getId()).orElseThrow().getStatus())
+                .isEqualTo(UserStatus.INACTIVE);
         assertBlockedEvent("account not locked");
     }
 
     @Test
     void bannedHostIsForbiddenAndAccountStaysLocked() throws Exception {
         JUser user = createUser(UserStatus.LOCKED);
-        hostRepository.saveAndFlush(JHost.builder()
-                .user(user)
-                .ipAddress(InetAddress.ofLiteral(CLIENT_IP))
-                .status(HostStatus.BANNED)
-                .build());
-        String token = verificationTokenService.createForUser(user.getId(), VerificationFlow.UNLOCK_ACCOUNT);
+        hostRepository.saveAndFlush(
+                JHost.builder()
+                        .user(user)
+                        .ipAddress(InetAddress.ofLiteral(CLIENT_IP))
+                        .status(HostStatus.BANNED)
+                        .build());
+        String token =
+                verificationTokenService.createForUser(
+                        user.getId(), VerificationFlow.UNLOCK_ACCOUNT);
 
         confirm(token)
                 .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.message").value(
-                        "Host " + CLIENT_IP + " is banned from accessing this account"));
+                .andExpect(
+                        jsonPath("$.message")
+                                .value(
+                                        "Host "
+                                                + CLIENT_IP
+                                                + " is banned from accessing this account"));
 
         assertThat(redis.keys(TOKEN_PREFIX + "*")).isEmpty();
-        assertThat(userRepository.findById(user.getId()).orElseThrow().getStatus()).isEqualTo(UserStatus.LOCKED);
+        assertThat(userRepository.findById(user.getId()).orElseThrow().getStatus())
+                .isEqualTo(UserStatus.LOCKED);
         assertBlockedEvent("host banned");
     }
 
@@ -166,13 +182,18 @@ class AuthConfirmUnlockTest extends TestcontainersConfig {
     @Test
     void textOnlyClientIsNotAcceptableAndTokenIsKept() throws Exception {
         JUser user = createUser(UserStatus.LOCKED);
-        String token = verificationTokenService.createForUser(user.getId(), VerificationFlow.UNLOCK_ACCOUNT);
+        String token =
+                verificationTokenService.createForUser(
+                        user.getId(), VerificationFlow.UNLOCK_ACCOUNT);
 
-        mockMvc.perform(post("/auth/mfa/confirm/unlock/{token}", token).accept(MediaType.TEXT_PLAIN))
+        mockMvc.perform(
+                        post("/auth/mfa/confirm/unlock/{token}", token)
+                                .accept(MediaType.TEXT_PLAIN))
                 .andExpect(status().isNotAcceptable());
 
         assertThat(redis.keys(TOKEN_PREFIX + "*")).hasSize(1);
-        assertThat(userRepository.findById(user.getId()).orElseThrow().getStatus()).isEqualTo(UserStatus.LOCKED);
+        assertThat(userRepository.findById(user.getId()).orElseThrow().getStatus())
+                .isEqualTo(UserStatus.LOCKED);
     }
 
     private void assertUnauthorized(String token) throws Exception {
@@ -189,24 +210,26 @@ class AuthConfirmUnlockTest extends TestcontainersConfig {
     }
 
     private ResultActions confirm(String token) throws Exception {
-        return mockMvc.perform(post("/auth/mfa/confirm/unlock/{token}", token)
-                .with(request -> {
-                    request.setRemoteAddr(CLIENT_IP);
-                    return request;
-                })
-                .header(HttpHeaders.USER_AGENT, USER_AGENT)
-                .contentType(MediaType.APPLICATION_FORM_URLENCODED));
+        return mockMvc.perform(
+                post("/auth/mfa/confirm/unlock/{token}", token)
+                        .with(request -> {
+                            request.setRemoteAddr(CLIENT_IP);
+                            return request;
+                        })
+                        .header(HttpHeaders.USER_AGENT, USER_AGENT)
+                        .contentType(MediaType.APPLICATION_FORM_URLENCODED));
     }
 
     private JUser createUser(UserStatus status) {
-        return userRepository.saveAndFlush(JUser.builder()
-                .username("jdoe")
-                .password("hash")
-                .firstName("John")
-                .lastName("Doe")
-                .email("jdoe@example.com")
-                .verified(true)
-                .status(status)
-                .build());
+        return userRepository.saveAndFlush(
+                JUser.builder()
+                        .username("jdoe")
+                        .password("hash")
+                        .firstName("John")
+                        .lastName("Doe")
+                        .email("jdoe@example.com")
+                        .verified(true)
+                        .status(status)
+                        .build());
     }
 }

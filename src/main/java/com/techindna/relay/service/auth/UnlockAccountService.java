@@ -55,6 +55,7 @@ public class UnlockAccountService {
 
         verificationEmailService.sendUnlockAccountVerification(user, request);
 
-        return new MessageBody("A verification link has been sent to your email to unlock your account");
+        return new MessageBody(
+                "A verification link has been sent to your email to unlock your account");
     }
 }

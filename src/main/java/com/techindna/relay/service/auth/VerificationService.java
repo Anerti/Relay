@@ -64,23 +64,30 @@ public class VerificationService {
     }
 
     @Transactional
-    public VerifyRegistrationResponse confirmRegistration(String token, HttpServletRequest request) {
+    public VerifyRegistrationResponse confirmRegistration(
+            String token, HttpServletRequest request) {
         UUID userId = verificationTokenService.consume(token, VerificationFlow.REGISTER);
         if (userId == null) {
             throw new UnauthorizedException(INVALID_TOKEN_MESSAGE);
         }
 
-        JUser user = userRepository.findById(userId)
-                .orElseThrow(() -> new UnauthorizedException(INVALID_TOKEN_MESSAGE));
+        JUser user =
+                userRepository
+                        .findById(userId)
+                        .orElseThrow(() -> new UnauthorizedException(INVALID_TOKEN_MESSAGE));
 
         user.setVerified(true);
         user = userRepository.saveAndFlush(user);
 
         JHost host = hostEventService.recordHost(user, request);
-        hostEventService.logEvent(host, EventLogSeverity.INFO, "[REGISTRATION]: Account verified", request);
+        hostEventService.logEvent(
+                host, EventLogSeverity.INFO, "[REGISTRATION]: Account verified", request);
 
-        String jwt = jwtTokenProvider.generateToken(
-                user.getId().toString(), user.getRole().name(), clientDataConfig.ipAddress(request));
+        String jwt =
+                jwtTokenProvider.generateToken(
+                        user.getId().toString(),
+                        user.getRole().name(),
+                        clientDataConfig.ipAddress(request));
 
         return new VerifyRegistrationResponse(jwt, userMapper.toDomain(user));
     }
@@ -92,22 +99,38 @@ public class VerificationService {
             throw new UnauthorizedException(INVALID_TOKEN_MESSAGE);
         }
 
-        JUser user = userRepository.findById(userId)
-                .orElseThrow(() -> new UnauthorizedException(INVALID_TOKEN_MESSAGE));
+        JUser user =
+                userRepository
+                        .findById(userId)
+                        .orElseThrow(() -> new UnauthorizedException(INVALID_TOKEN_MESSAGE));
 
         JHost host = hostEventService.recordHost(user, request);
 
-        hostEventService.rejectLockedAccount(user, host, EventLogSeverity.MEDIUM,
-                "[LOGIN FAILED]: account locked", ACCOUNT_LOCKED_MESSAGE, request);
-        hostEventService.rejectUnverifiedAccount(user, host, EventLogSeverity.MEDIUM,
-                "[LOGIN FAILED]: account not verified", ACCOUNT_NOT_VERIFIED_MESSAGE, request);
-        hostEventService.rejectBannedHost(host, EventLogSeverity.MEDIUM, "[LOGIN FAILED]: host banned", request);
+        hostEventService.rejectLockedAccount(
+                user,
+                host,
+                EventLogSeverity.MEDIUM,
+                "[LOGIN FAILED]: account locked",
+                ACCOUNT_LOCKED_MESSAGE,
+                request);
+        hostEventService.rejectUnverifiedAccount(
+                user,
+                host,
+                EventLogSeverity.MEDIUM,
+                "[LOGIN FAILED]: account not verified",
+                ACCOUNT_NOT_VERIFIED_MESSAGE,
+                request);
+        hostEventService.rejectBannedHost(
+                host, EventLogSeverity.MEDIUM, "[LOGIN FAILED]: host banned", request);
 
         hostEventService.logEvent(
                 host, EventLogSeverity.INFO, "[LOGIN]: Account signed in", request);
 
-        String jwt = jwtTokenProvider.generateToken(
-                user.getId().toString(), user.getRole().name(), clientDataConfig.ipAddress(request));
+        String jwt =
+                jwtTokenProvider.generateToken(
+                        user.getId().toString(),
+                        user.getRole().name(),
+                        clientDataConfig.ipAddress(request));
 
         return new VerifyRegistrationResponse(jwt, userMapper.toDomain(user));
     }
@@ -119,12 +142,15 @@ public class VerificationService {
             throw new UnauthorizedException(INVALID_TOKEN_MESSAGE);
         }
 
-        JUser user = userRepository.findById(userId)
-                .orElseThrow(() -> new UnauthorizedException(INVALID_TOKEN_MESSAGE));
+        JUser user =
+                userRepository
+                        .findById(userId)
+                        .orElseThrow(() -> new UnauthorizedException(INVALID_TOKEN_MESSAGE));
 
         JHost host = hostEventService.recordHost(user, request);
 
-        hostEventService.rejectBannedHost(host, EventLogSeverity.MEDIUM, "[UNLOCK FAILED]: host banned", request);
+        hostEventService.rejectBannedHost(
+                host, EventLogSeverity.MEDIUM, "[UNLOCK FAILED]: host banned", request);
 
         if (user.getStatus() != UserStatus.LOCKED) {
             hostEventService.logEvent(
@@ -134,7 +160,8 @@ public class VerificationService {
 
         user.setStatus(UserStatus.ACTIVE);
         userRepository.saveAndFlush(user);
-        hostEventService.logEvent(host, EventLogSeverity.INFO, "[UNLOCK]: Account unlocked", request);
+        hostEventService.logEvent(
+                host, EventLogSeverity.INFO, "[UNLOCK]: Account unlocked", request);
 
         return new MessageBody("Account unlocked successfully");
     }
@@ -147,16 +174,25 @@ public class VerificationService {
             throw new UnauthorizedException(INVALID_TOKEN_MESSAGE);
         }
 
-        JUser user = userRepository.findById(userId)
-                .orElseThrow(() -> new UnauthorizedException(INVALID_TOKEN_MESSAGE));
+        JUser user =
+                userRepository
+                        .findById(userId)
+                        .orElseThrow(() -> new UnauthorizedException(INVALID_TOKEN_MESSAGE));
 
         JHost host = hostEventService.recordHost(user, request);
 
-        hostEventService.rejectLockedAccount(user, host, EventLogSeverity.MEDIUM,
+        hostEventService.rejectLockedAccount(
+                user,
+                host,
+                EventLogSeverity.MEDIUM,
                 "[EMAIL]: Operation failed due to locked account",
-                "This account is locked and cannot change its email address.", request);
-        hostEventService.rejectBannedHost(host, EventLogSeverity.MEDIUM,
-                "[EMAIL]: Operation failed due to banned host", request);
+                "This account is locked and cannot change its email address.",
+                request);
+        hostEventService.rejectBannedHost(
+                host,
+                EventLogSeverity.MEDIUM,
+                "[EMAIL]: Operation failed due to banned host",
+                request);
 
         String oldEmail = user.getEmail();
         user.setEmail(newEmail);
@@ -170,7 +206,8 @@ public class VerificationService {
             throw e;
         }
 
-        hostEventService.logEvent(host, EventLogSeverity.INFO, "[EMAIL]: Email address changed", request);
+        hostEventService.logEvent(
+                host, EventLogSeverity.INFO, "[EMAIL]: Email address changed", request);
 
         emailChangeNotificationService.sendEmailChangeNotification(user, oldEmail, request);
 

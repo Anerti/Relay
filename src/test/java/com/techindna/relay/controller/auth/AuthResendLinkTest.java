@@ -57,34 +57,27 @@ class AuthResendLinkTest extends TestcontainersConfig {
     private static final String UNLOCK_MESSAGE =
             "A verification link has been sent to your email to unlock your account";
     private static final String NO_PENDING = "No pending verification found for this email";
-    private static final RequestPostProcessor FROM_CLIENT = request -> {
-        request.setRemoteAddr(CLIENT_IP);
-        return request;
-    };
+    private static final RequestPostProcessor FROM_CLIENT =
+            request -> {
+                request.setRemoteAddr(CLIENT_IP);
+                return request;
+            };
 
-    @Autowired
-    private MockMvc mockMvc;
+    @Autowired private MockMvc mockMvc;
 
-    @Autowired
-    private UserRepository userRepository;
+    @Autowired private UserRepository userRepository;
 
-    @Autowired
-    private HostRepository hostRepository;
+    @Autowired private HostRepository hostRepository;
 
-    @Autowired
-    private EventLogRepository eventLogRepository;
+    @Autowired private EventLogRepository eventLogRepository;
 
-    @Autowired
-    private StringRedisTemplate redis;
+    @Autowired private StringRedisTemplate redis;
 
-    @Autowired
-    private PasswordEncoder passwordEncoder;
+    @Autowired private PasswordEncoder passwordEncoder;
 
-    @Autowired
-    private VerificationTokenService verificationTokenService;
+    @Autowired private VerificationTokenService verificationTokenService;
 
-    @MockitoSpyBean
-    private EmailService emailService;
+    @MockitoSpyBean private EmailService emailService;
 
     @BeforeEach
     void clean() {
@@ -113,13 +106,14 @@ class AuthResendLinkTest extends TestcontainersConfig {
         assertThat(redis.opsForValue().get(PENDING_PREFIX + "REGISTER:" + user.getId()))
                 .isEqualTo(token);
 
-        assertThat(latestEmail()).contains(
-                "jdoe@example.com",
-                "Verify your account",
-                "http://localhost:8080/auth/verify/" + token,
-                CLIENT_IP,
-                "Lisbon",
-                USER_AGENT);
+        assertThat(latestEmail())
+                .contains(
+                        "jdoe@example.com",
+                        "Verify your account",
+                        "http://localhost:8080/auth/verify/" + token,
+                        CLIENT_IP,
+                        "Lisbon",
+                        USER_AGENT);
 
         assertThat(hostRepository.count()).isOne();
         assertEvent(EventLogSeverity.INFO, "[RESEND]: Verification link requested");
@@ -165,10 +159,11 @@ class AuthResendLinkTest extends TestcontainersConfig {
         assertThat(redis.opsForValue().get(TOKEN_PREFIX + token))
                 .isEqualTo("LOGIN:" + user.getId());
 
-        assertThat(latestEmail()).contains(
-                "jdoe@example.com",
-                "Sign in to your account",
-                "http://localhost:8080/auth/verify/" + token);
+        assertThat(latestEmail())
+                .contains(
+                        "jdoe@example.com",
+                        "Sign in to your account",
+                        "http://localhost:8080/auth/verify/" + token);
 
         assertEvent(EventLogSeverity.INFO, "[RESEND]: Verification link requested");
     }
@@ -217,10 +212,11 @@ class AuthResendLinkTest extends TestcontainersConfig {
         assertThat(redis.opsForValue().get(PENDING_PREFIX + "UNLOCK_ACCOUNT:" + user.getId()))
                 .isEqualTo(token);
 
-        assertThat(latestEmail()).contains(
-                "jdoe@example.com",
-                "Unlock your account",
-                "http://localhost:8080/auth/verify/" + token);
+        assertThat(latestEmail())
+                .contains(
+                        "jdoe@example.com",
+                        "Unlock your account",
+                        "http://localhost:8080/auth/verify/" + token);
 
         assertThat(hostRepository.count()).isOne();
         assertSingleEvent(EventLogSeverity.INFO, "[RESEND]: Verification link requested");
@@ -242,22 +238,29 @@ class AuthResendLinkTest extends TestcontainersConfig {
     @Test
     void resendsChangeEmailLinkToPendingNewAddress() throws Exception {
         JUser user = createUser(true, UserStatus.ACTIVE);
-        String previousToken = verificationTokenService.createForEmailChange(user.getId(), "jdoe.new@example.com");
+        String previousToken =
+                verificationTokenService.createForEmailChange(user.getId(), "jdoe.new@example.com");
 
         resend("jdoe@example.com", "change-email")
                 .andExpect(status().isAccepted())
-                .andExpect(jsonPath("$.message").value("A verification link has been sent to your new email address"));
+                .andExpect(
+                        jsonPath("$.message")
+                                .value(
+                                        "A verification link has been sent to your new email address"));
 
         String token = singleToken();
         assertThat(token).isNotEqualTo(previousToken);
         assertThat(redis.hasKey(NEW_EMAIL_PREFIX + previousToken)).isFalse();
-        assertThat(redis.opsForValue().get(TOKEN_PREFIX + token)).isEqualTo("CHANGE_EMAIL:" + user.getId());
-        assertThat(redis.opsForValue().get(NEW_EMAIL_PREFIX + token)).isEqualTo("jdoe.new@example.com");
+        assertThat(redis.opsForValue().get(TOKEN_PREFIX + token))
+                .isEqualTo("CHANGE_EMAIL:" + user.getId());
+        assertThat(redis.opsForValue().get(NEW_EMAIL_PREFIX + token))
+                .isEqualTo("jdoe.new@example.com");
 
-        assertThat(latestEmail()).contains(
-                "\"Address\":\"jdoe.new@example.com\"",
-                "Confirm your new email address",
-                "http://localhost:8080/auth/verify/" + token);
+        assertThat(latestEmail())
+                .contains(
+                        "\"Address\":\"jdoe.new@example.com\"",
+                        "Confirm your new email address",
+                        "http://localhost:8080/auth/verify/" + token);
         assertSingleEvent(EventLogSeverity.INFO, "[RESEND]: Verification link requested");
     }
 
@@ -290,8 +293,7 @@ class AuthResendLinkTest extends TestcontainersConfig {
     void emailIsNormalizedBeforeLookup() throws Exception {
         createUser(false, UserStatus.ACTIVE);
 
-        resend("  JDoe@Example.com  ", null)
-                .andExpect(status().isAccepted());
+        resend("  JDoe@Example.com  ", null).andExpect(status().isAccepted());
 
         assertThat(redis.keys(TOKEN_PREFIX + "*")).hasSize(1);
     }
@@ -364,9 +366,10 @@ class AuthResendLinkTest extends TestcontainersConfig {
     void textOnlyClientIsNotAcceptableBeforeAnythingIsSent() throws Exception {
         createUser(false, UserStatus.ACTIVE);
 
-        mockMvc.perform(post("/auth/resend-link")
-                        .param("email", "jdoe@example.com")
-                        .accept(MediaType.TEXT_PLAIN))
+        mockMvc.perform(
+                        post("/auth/resend-link")
+                                .param("email", "jdoe@example.com")
+                                .accept(MediaType.TEXT_PLAIN))
                 .andExpect(status().isNotAcceptable())
                 .andExpect(jsonPath("$.message").value("Not acceptable."));
 
@@ -386,8 +389,7 @@ class AuthResendLinkTest extends TestcontainersConfig {
 
     @Test
     void trailingSlashIsDeniedBeforeMvc() throws Exception {
-        mockMvc.perform(clientRequest("/auth/resend-link/")
-                        .param("email", "jdoe@example.com"))
+        mockMvc.perform(clientRequest("/auth/resend-link/").param("email", "jdoe@example.com"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.message").value("Authentication required."));
 
@@ -399,28 +401,34 @@ class AuthResendLinkTest extends TestcontainersConfig {
         JUser user = createUser(false, UserStatus.ACTIVE);
         doThrow(new MailSendException("SMTP unavailable")).when(emailService).sendMail(any());
 
-        resend("jdoe@example.com", null)
-                .andExpect(status().isInternalServerError());
+        resend("jdoe@example.com", null).andExpect(status().isInternalServerError());
 
         assertThat(redis.keys(TOKEN_PREFIX + "*")).isEmpty();
         assertThat(redis.keys(PENDING_PREFIX + "*")).isEmpty();
-        assertThat(verificationTokenService.hasPending(user.getId(), VerificationFlow.REGISTER)).isFalse();
+        assertThat(verificationTokenService.hasPending(user.getId(), VerificationFlow.REGISTER))
+                .isFalse();
         assertNothingRecorded();
     }
 
     @Test
     void bannedHostIsForbiddenAndLogged() throws Exception {
         JUser user = createUser(false, UserStatus.ACTIVE);
-        JHost bannedHost = hostRepository.saveAndFlush(JHost.builder()
-                .user(user)
-                .ipAddress(InetAddress.ofLiteral(CLIENT_IP))
-                .status(HostStatus.BANNED)
-                .build());
+        JHost bannedHost =
+                hostRepository.saveAndFlush(
+                        JHost.builder()
+                                .user(user)
+                                .ipAddress(InetAddress.ofLiteral(CLIENT_IP))
+                                .status(HostStatus.BANNED)
+                                .build());
 
         resend("jdoe@example.com", null)
                 .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.message").value(
-                        "Host " + CLIENT_IP + " is banned from accessing this account"));
+                .andExpect(
+                        jsonPath("$.message")
+                                .value(
+                                        "Host "
+                                                + CLIENT_IP
+                                                + " is banned from accessing this account"));
 
         assertThat(redis.keys(TOKEN_PREFIX + "*")).isEmpty();
         verify(emailService, never()).sendMail(any());
@@ -475,22 +483,27 @@ class AuthResendLinkTest extends TestcontainersConfig {
     }
 
     private JUser createUser(boolean verified, UserStatus status) {
-        return userRepository.saveAndFlush(JUser.builder()
-                .username("jdoe")
-                .password(passwordEncoder.encode(PASSWORD))
-                .firstName("John")
-                .lastName("Doe")
-                .email("jdoe@example.com")
-                .verified(verified)
-                .status(status)
-                .build());
+        return userRepository.saveAndFlush(
+                JUser.builder()
+                        .username("jdoe")
+                        .password(passwordEncoder.encode(PASSWORD))
+                        .firstName("John")
+                        .lastName("Doe")
+                        .email("jdoe@example.com")
+                        .verified(verified)
+                        .status(status)
+                        .build());
     }
 
     private void login() throws Exception {
-        mockMvc.perform(clientRequest("/auth/login")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {"email":"jdoe@example.com","password":"%s"}""".formatted(PASSWORD)))
+        mockMvc.perform(
+                        clientRequest("/auth/login")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(
+                                        """
+                                        {"email":"jdoe@example.com","password":"%s"}\
+                                        """
+                                                .formatted(PASSWORD)))
                 .andExpect(status().isAccepted());
     }
 
@@ -506,12 +519,14 @@ class AuthResendLinkTest extends TestcontainersConfig {
     }
 
     private MockHttpServletRequestBuilder clientRequest(String url) {
-        return post(url)
-                .header(HttpHeaders.USER_AGENT, USER_AGENT)
-                .with(FROM_CLIENT);
+        return post(url).header(HttpHeaders.USER_AGENT, USER_AGENT).with(FROM_CLIENT);
     }
 
     private static String latestEmail() {
-        return RestClient.create(mailpitApiUrl()).get().uri("/message/latest").retrieve().body(String.class);
+        return RestClient.create(mailpitApiUrl())
+                .get()
+                .uri("/message/latest")
+                .retrieve()
+                .body(String.class);
     }
 }

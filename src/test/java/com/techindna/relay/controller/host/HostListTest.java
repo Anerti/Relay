@@ -40,20 +40,15 @@ class HostListTest extends TestcontainersConfig {
     private static final String FORBIDDEN = "Cannot access this resource.";
     private static final Instant NOW = Instant.now().truncatedTo(ChronoUnit.SECONDS);
 
-    @Autowired
-    private MockMvc mockMvc;
+    @Autowired private MockMvc mockMvc;
 
-    @Autowired
-    private UserRepository userRepository;
+    @Autowired private UserRepository userRepository;
 
-    @Autowired
-    private HostRepository hostRepository;
+    @Autowired private HostRepository hostRepository;
 
-    @Autowired
-    private EventLogRepository eventLogRepository;
+    @Autowired private EventLogRepository eventLogRepository;
 
-    @Autowired
-    private JwtTokenProvider jwtTokenProvider;
+    @Autowired private JwtTokenProvider jwtTokenProvider;
 
     @BeforeEach
     void clean() {
@@ -70,7 +65,12 @@ class HostListTest extends TestcontainersConfig {
 
         listHosts(user.getId().toString(), "", user)
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data[*].id").value(contains(newer.getId().toString(), older.getId().toString())))
+                .andExpect(
+                        jsonPath("$.data[*].id")
+                                .value(
+                                        contains(
+                                                newer.getId().toString(),
+                                                older.getId().toString())))
                 .andExpect(jsonPath("$.data[0].ipAddress").value("198.51.100.2"))
                 .andExpect(jsonPath("$.data[0].status").value("authorized"))
                 .andExpect(jsonPath("$.data[0].lastSeenAt").value(NOW.toString()))
@@ -96,13 +96,14 @@ class HostListTest extends TestcontainersConfig {
     @Test
     void bannedHostShowsStatusAndUpdatedAt() throws Exception {
         JUser user = createUser("jdoe", UserRole.GUEST);
-        hostRepository.saveAndFlush(JHost.builder()
-                .user(user)
-                .ipAddress(InetAddress.ofLiteral("198.51.100.1"))
-                .status(HostStatus.BANNED)
-                .lastSeenAt(NOW.minusSeconds(60))
-                .updatedAt(NOW)
-                .build());
+        hostRepository.saveAndFlush(
+                JHost.builder()
+                        .user(user)
+                        .ipAddress(InetAddress.ofLiteral("198.51.100.1"))
+                        .status(HostStatus.BANNED)
+                        .lastSeenAt(NOW.minusSeconds(60))
+                        .updatedAt(NOW)
+                        .build());
 
         listHosts(user.getId().toString(), "", user)
                 .andExpect(status().isOk())
@@ -165,7 +166,12 @@ class HostListTest extends TestcontainersConfig {
 
         listHosts(user.getId().toString(), "?order=asc", user)
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data[*].id").value(contains(older.getId().toString(), newer.getId().toString())));
+                .andExpect(
+                        jsonPath("$.data[*].id")
+                                .value(
+                                        contains(
+                                                older.getId().toString(),
+                                                newer.getId().toString())));
     }
 
     @Test
@@ -176,7 +182,12 @@ class HostListTest extends TestcontainersConfig {
 
         listHosts(user.getId().toString(), "?order=sideways", user)
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data[*].id").value(contains(newer.getId().toString(), older.getId().toString())));
+                .andExpect(
+                        jsonPath("$.data[*].id")
+                                .value(
+                                        contains(
+                                                newer.getId().toString(),
+                                                older.getId().toString())));
     }
 
     @Test
@@ -187,7 +198,8 @@ class HostListTest extends TestcontainersConfig {
         listHosts(user.getId().toString(), "", user).andExpect(status().isOk());
 
         assertThat(hostRepository.count()).isEqualTo(1);
-        assertThat(hostRepository.findById(host.getId()).orElseThrow().getLastSeenAt()).isEqualTo(NOW);
+        assertThat(hostRepository.findById(host.getId()).orElseThrow().getLastSeenAt())
+                .isEqualTo(NOW);
         assertThat(eventLogRepository.count()).isZero();
     }
 
@@ -216,10 +228,13 @@ class HostListTest extends TestcontainersConfig {
     void tokenWithoutRoleIsForbidden() throws Exception {
         JUser user = createUser("jdoe", UserRole.GUEST);
 
-        perform(get("/users/{userId}/hosts", user.getId()),
-                jwtTokenProvider.generateToken(user.getId().toString(), null, CLIENT_IP))
+        perform(
+                        get("/users/{userId}/hosts", user.getId()),
+                        jwtTokenProvider.generateToken(user.getId().toString(), null, CLIENT_IP))
                 .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.message").value("Insufficient privileges to access this resource"));
+                .andExpect(
+                        jsonPath("$.message")
+                                .value("Insufficient privileges to access this resource"));
     }
 
     @Test
@@ -287,10 +302,14 @@ class HostListTest extends TestcontainersConfig {
     void tokenFromAnotherIpIsForbidden() throws Exception {
         JUser user = createUser("jdoe", UserRole.GUEST);
 
-        perform(get("/users/{userId}/hosts", user.getId()),
-                jwtTokenProvider.generateToken(user.getId().toString(), "GUEST", "198.51.100.1"))
+        perform(
+                        get("/users/{userId}/hosts", user.getId()),
+                        jwtTokenProvider.generateToken(
+                                user.getId().toString(), "GUEST", "198.51.100.1"))
                 .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.message").value("Cannot access this resource from the current IP address."));
+                .andExpect(
+                        jsonPath("$.message")
+                                .value("Cannot access this resource from the current IP address."));
     }
 
     @Test
@@ -320,36 +339,40 @@ class HostListTest extends TestcontainersConfig {
     }
 
     private JUser createUser(String username, UserRole role) {
-        return userRepository.saveAndFlush(JUser.builder()
-                .username(username)
-                .password("hash")
-                .firstName("John")
-                .lastName("Doe")
-                .email(username + "@example.com")
-                .verified(true)
-                .role(role)
-                .build());
+        return userRepository.saveAndFlush(
+                JUser.builder()
+                        .username(username)
+                        .password("hash")
+                        .firstName("John")
+                        .lastName("Doe")
+                        .email(username + "@example.com")
+                        .verified(true)
+                        .role(role)
+                        .build());
     }
 
     private JHost createHost(JUser user, String ipAddress, Instant lastSeenAt) {
-        return hostRepository.saveAndFlush(JHost.builder()
-                .user(user)
-                .ipAddress(InetAddress.ofLiteral(ipAddress))
-                .lastSeenAt(lastSeenAt)
-                .build());
+        return hostRepository.saveAndFlush(
+                JHost.builder()
+                        .user(user)
+                        .ipAddress(InetAddress.ofLiteral(ipAddress))
+                        .lastSeenAt(lastSeenAt)
+                        .build());
     }
 
     private String tokenFor(JUser user) {
-        return jwtTokenProvider.generateToken(user.getId().toString(), user.getRole().name(), CLIENT_IP);
+        return jwtTokenProvider.generateToken(
+                user.getId().toString(), user.getRole().name(), CLIENT_IP);
     }
 
     private ResultActions listHosts(String userId, String query, JUser caller) throws Exception {
         return perform(get("/users/" + userId + "/hosts" + query), tokenFor(caller));
     }
 
-    private ResultActions perform(MockHttpServletRequestBuilder builder, String token) throws Exception {
-        return mockMvc.perform(builder
-                .with(request -> {
+    private ResultActions perform(MockHttpServletRequestBuilder builder, String token)
+            throws Exception {
+        return mockMvc.perform(
+                builder.with(request -> {
                     request.setRemoteAddr(CLIENT_IP);
                     if (token != null) {
                         request.addHeader(HttpHeaders.AUTHORIZATION, "Bearer " + token);

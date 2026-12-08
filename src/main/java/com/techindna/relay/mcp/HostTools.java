@@ -28,14 +28,18 @@ public class HostTools {
 
     private final HostService hostService;
 
-    @Tool(description = "List the hosts (IP addresses) that accessed an account, by default the caller's own,"
-            + " with their ban status.")
+    @Tool(
+            description =
+                    "List the hosts (IP addresses) that accessed an account, by default the caller's own,"
+                            + " with their ban status.")
     public PageResponse<Host> listHosts(
             @ToolParam(required = false, description = ACCOUNT) String userId,
             @ToolParam(required = false, description = NEWEST_FIRST) String order,
             @ToolParam(required = false, description = PAGE) Integer page,
             @ToolParam(required = false, description = SIZE) Integer size) {
-        return call(() -> hostService.listHosts(accountOf(userId), order, pageOf(page), sizeOf(size), caller()));
+        return call(() ->
+                hostService.listHosts(
+                        accountOf(userId), order, pageOf(page), sizeOf(size), caller()));
     }
 
     @Tool(description = "Ban a host from an account or authorize it again.")
@@ -43,7 +47,12 @@ public class HostTools {
             @ToolParam(required = false, description = ACCOUNT) String userId,
             @ToolParam(description = HOST) String hostId,
             @ToolParam(description = "authorized or banned") String status) {
-        return call(() -> hostService.updateHostStatus(
-                accountOf(userId), uuidOf("hostId", hostId), new UpdateHostInput(status), caller(), request()));
+        return call(() ->
+                hostService.updateHostStatus(
+                        accountOf(userId),
+                        uuidOf("hostId", hostId),
+                        new UpdateHostInput(status),
+                        caller(),
+                        request()));
     }
 }

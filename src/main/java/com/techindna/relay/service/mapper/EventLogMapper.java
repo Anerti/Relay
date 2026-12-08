@@ -37,8 +37,6 @@ public class EventLogMapper {
         List<EventLog> data = eventLogs.getContent().stream().map(this::toDomain).toList();
 
         return new PageResponse<>(
-                data.isEmpty() ? null : data,
-                new Meta(page, size, eventLogs.getTotalElements())
-        );
+                data.isEmpty() ? null : data, new Meta(page, size, eventLogs.getTotalElements()));
     }
 }

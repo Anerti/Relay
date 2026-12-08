@@ -11,8 +11,8 @@ import com.techindna.relay.exception.http.NotFoundException;
 import com.techindna.relay.repository.ConversationMessageRepository;
 import com.techindna.relay.repository.ConversationRepository;
 import com.techindna.relay.repository.UserRepository;
-import com.techindna.relay.repository.model.JConversationMessage;
 import com.techindna.relay.repository.model.JConversation;
+import com.techindna.relay.repository.model.JConversationMessage;
 import com.techindna.relay.repository.model.JHost;
 import com.techindna.relay.repository.model.JUser;
 import com.techindna.relay.security.RBACRules;
@@ -57,29 +57,43 @@ public class ConversationService {
     private record AuthorizedAccount(JUser caller, JUser user) {}
 
     @Transactional(noRollbackFor = ForbiddenException.class)
-    public PageResponse<Conversation> listConversations(UUID userId, String search, String order, int page, int size,
-            Authentication authentication, HttpServletRequest request) {
+    public PageResponse<Conversation> listConversations(
+            UUID userId,
+            String search,
+            String order,
+            int page,
+            int size,
+            Authentication authentication,
+            HttpServletRequest request) {
         dataValidator.validateSearchString(search);
 
         AuthorizedAccount account = authorizeAccount(userId, page, size, authentication);
 
         JHost host = hostEventService.recordHost(account.caller(), request);
-        assertAllowed(account.caller(), host, "This account is locked and cannot list conversations.", request);
+        assertAllowed(
+                account.caller(),
+                host,
+                "This account is locked and cannot list conversations.",
+                request);
 
-        PageResponse<Conversation> conversations = conversationMapper.toPageResponse(
-                conversationRepository.findByUserIdAndSearch(
-                        account.user().getId(),
-                        (search == null || search.isBlank()) ? null : search.toLowerCase(Locale.ROOT),
-                        PageRequest.of(
-                                page - 1,
-                                size,
-                                Sort.by(
-                                        "asc".equalsIgnoreCase(order) ?
-                                                Sort.Direction.ASC :
-                                                Sort.Direction.DESC,
-                                        "createdAt", "id"))),
-                page,
-                size);
+        PageResponse<Conversation> conversations =
+                conversationMapper.toPageResponse(
+                        conversationRepository.findByUserIdAndSearch(
+                                account.user().getId(),
+                                (search == null || search.isBlank())
+                                        ? null
+                                        : search.toLowerCase(Locale.ROOT),
+                                PageRequest.of(
+                                        page - 1,
+                                        size,
+                                        Sort.by(
+                                                "asc".equalsIgnoreCase(order)
+                                                        ? Sort.Direction.ASC
+                                                        : Sort.Direction.DESC,
+                                                "createdAt",
+                                                "id"))),
+                        page,
+                        size);
 
         hostEventService.logEvent(
                 host, EventLogSeverity.INFO, "[CONVERSATION]: Conversations read", request);
@@ -88,45 +102,66 @@ public class ConversationService {
     }
 
     @Transactional(noRollbackFor = ForbiddenException.class)
-    public PageResponse<ConversationMessage> listConversationMessages(UUID userId, UUID conversationId, String order,
-            int page, int size, Authentication authentication, HttpServletRequest request) {
+    public PageResponse<ConversationMessage> listConversationMessages(
+            UUID userId,
+            UUID conversationId,
+            String order,
+            int page,
+            int size,
+            Authentication authentication,
+            HttpServletRequest request) {
         AuthorizedAccount account = authorizeAccount(userId, page, size, authentication);
 
-        conversationRepository.findByIdAndUserId(conversationId, account.user().getId())
+        conversationRepository
+                .findByIdAndUserId(conversationId, account.user().getId())
                 .orElseThrow(() -> new NotFoundException(CONVERSATION_NOT_FOUND));
 
         JHost host = hostEventService.recordHost(account.caller(), request);
-        assertAllowed(account.caller(), host, "This account is locked and cannot read conversations.", request);
+        assertAllowed(
+                account.caller(),
+                host,
+                "This account is locked and cannot read conversations.",
+                request);
 
-        PageResponse<ConversationMessage> messages = conversationMessageMapper.toPageResponse(
-                conversationMessageRepository.findByConversationIdAndDeletedAtIsNull(
-                        conversationId,
-                        PageRequest.of(
-                                page - 1,
-                                size,
-                                Sort.by(
-                                        "desc".equalsIgnoreCase(order) ?
-                                                Sort.Direction.DESC :
-                                                Sort.Direction.ASC,
-                                        "createdAt", "id"))),
-                page,
-                size);
+        PageResponse<ConversationMessage> messages =
+                conversationMessageMapper.toPageResponse(
+                        conversationMessageRepository.findByConversationIdAndDeletedAtIsNull(
+                                conversationId,
+                                PageRequest.of(
+                                        page - 1,
+                                        size,
+                                        Sort.by(
+                                                "desc".equalsIgnoreCase(order)
+                                                        ? Sort.Direction.DESC
+                                                        : Sort.Direction.ASC,
+                                                "createdAt",
+                                                "id"))),
+                        page,
+                        size);
 
-        hostEventService.logEvent(host, EventLogSeverity.INFO,
-                "[CONVERSATION]: Conversation " + conversationId + " read", request);
+        hostEventService.logEvent(
+                host,
+                EventLogSeverity.INFO,
+                "[CONVERSATION]: Conversation " + conversationId + " read",
+                request);
 
         return messages;
     }
 
     public ConversationMessage createConversation(
-            ConversationMessageInput input, Authentication authentication, HttpServletRequest request) {
+            ConversationMessageInput input,
+            Authentication authentication,
+            HttpServletRequest request) {
         conversationValidator.validatePrompt(input);
 
-        JUser caller = userRepository.findById(UUID.fromString(authentication.getName()))
-                .orElseThrow(() -> new NotFoundException(USER_NOT_FOUND));
+        JUser caller =
+                userRepository
+                        .findById(UUID.fromString(authentication.getName()))
+                        .orElseThrow(() -> new NotFoundException(USER_NOT_FOUND));
 
         JHost host = hostEventService.recordHost(caller, request);
-        assertAllowed(caller, host, "This account is locked and cannot start conversations.", request);
+        assertAllowed(
+                caller, host, "This account is locked and cannot start conversations.", request);
 
         String title = aiService.generateTitle(input.content());
         String reply = aiService.generateReply(List.of(new Turn(Issuer.USER, input.content())));
@@ -135,54 +170,77 @@ public class ConversationService {
                 _ -> save(caller, host, title, input.content(), reply, request));
     }
 
-    private ConversationMessage save(JUser caller, JHost host, String title, String prompt, String reply,
+    private ConversationMessage save(
+            JUser caller,
+            JHost host,
+            String title,
+            String prompt,
+            String reply,
             HttpServletRequest request) {
-        JConversation conversation = conversationRepository.saveAndFlush(JConversation.builder()
-                .user(caller)
-                .title(title)
-                .build());
+        JConversation conversation =
+                conversationRepository.saveAndFlush(
+                        JConversation.builder().user(caller).title(title).build());
 
-        conversationMessageRepository.saveAndFlush(JConversationMessage.builder()
-                .conversation(conversation)
-                .content(prompt)
-                .build());
+        conversationMessageRepository.saveAndFlush(
+                JConversationMessage.builder().conversation(conversation).content(prompt).build());
 
-        JConversationMessage answer = conversationMessageRepository.saveAndFlush(JConversationMessage.builder()
-                .conversation(conversation)
-                .issuer(MessageIssuer.AGENT)
-                .content(reply)
-                .build());
+        JConversationMessage answer =
+                conversationMessageRepository.saveAndFlush(
+                        JConversationMessage.builder()
+                                .conversation(conversation)
+                                .issuer(MessageIssuer.AGENT)
+                                .content(reply)
+                                .build());
 
-        hostEventService.logEvent(host, EventLogSeverity.INFO,
-                "[CONVERSATION]: Conversation " + conversation.getId() + " started", request);
+        hostEventService.logEvent(
+                host,
+                EventLogSeverity.INFO,
+                "[CONVERSATION]: Conversation " + conversation.getId() + " started",
+                request);
 
         return conversationMessageMapper.toDomain(answer);
     }
 
-    private AuthorizedAccount authorizeAccount(UUID userId, int page, int size, Authentication authentication) {
+    private AuthorizedAccount authorizeAccount(
+            UUID userId, int page, int size, Authentication authentication) {
         dataValidator.validatePagination(page, size);
 
-        JUser caller = userRepository.findById(UUID.fromString(authentication.getName()))
-                .orElseThrow(() -> new NotFoundException(USER_NOT_FOUND));
+        JUser caller =
+                userRepository
+                        .findById(UUID.fromString(authentication.getName()))
+                        .orElseThrow(() -> new NotFoundException(USER_NOT_FOUND));
 
-        JUser user = userRepository.findById(userId)
-                .orElseThrow(() -> new NotFoundException(USER_NOT_FOUND));
+        JUser user =
+                userRepository
+                        .findById(userId)
+                        .orElseThrow(() -> new NotFoundException(USER_NOT_FOUND));
 
-        RBACRules.authorize(RBACRules.roleOf(authentication), caller.getId(), user.getRole(), user.getId());
+        RBACRules.authorize(
+                RBACRules.roleOf(authentication), caller.getId(), user.getRole(), user.getId());
 
         return new AuthorizedAccount(caller, user);
     }
 
-    private void assertAllowed(JUser caller, JHost host, String lockedMessage, HttpServletRequest request) {
-        hostEventService.rejectLockedAccount(caller, host, EventLogSeverity.MEDIUM,
+    private void assertAllowed(
+            JUser caller, JHost host, String lockedMessage, HttpServletRequest request) {
+        hostEventService.rejectLockedAccount(
+                caller,
+                host,
+                EventLogSeverity.MEDIUM,
                 "[CONVERSATION]: Operation failed due to locked account",
                 lockedMessage,
                 request);
-        hostEventService.rejectUnverifiedAccount(caller, host, EventLogSeverity.MEDIUM,
+        hostEventService.rejectUnverifiedAccount(
+                caller,
+                host,
+                EventLogSeverity.MEDIUM,
                 "[CONVERSATION]: Operation failed due to unverified account",
                 "Account has not been verified",
                 request);
-        hostEventService.rejectBannedHost(host, EventLogSeverity.MEDIUM,
-                "[CONVERSATION]: Operation failed due to banned host", request);
+        hostEventService.rejectBannedHost(
+                host,
+                EventLogSeverity.MEDIUM,
+                "[CONVERSATION]: Operation failed due to banned host",
+                request);
     }
 }

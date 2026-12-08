@@ -38,7 +38,8 @@ public class AiConfig {
         }
         for (AbstractOpenAiProperties model : modelProperties) {
             requireHttpsForApiKey(
-                    OpenAiAutoConfigurationUtil.resolveCommonProperties(connectionDetails, commonProperties, model));
+                    OpenAiAutoConfigurationUtil.resolveCommonProperties(
+                            connectionDetails, commonProperties, model));
         }
     }
 

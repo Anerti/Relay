@@ -43,32 +43,48 @@ public class EventLogService {
     private record FoundEventLog(EventLog eventLog, Host host) {}
 
     @Transactional
-    public PageResponse<EventLog> listEventLogs(UUID userId, UUID hostId, String order, int page, int size,
-            Authentication authentication, HttpServletRequest request) {
+    public PageResponse<EventLog> listEventLogs(
+            UUID userId,
+            UUID hostId,
+            String order,
+            int page,
+            int size,
+            Authentication authentication,
+            HttpServletRequest request) {
         dataValidator.validatePagination(page, size);
 
-        JUser caller = userRepository.findById(UUID.fromString(authentication.getName()))
-                .orElseThrow(() -> new NotFoundException("User not found"));
+        JUser caller =
+                userRepository
+                        .findById(UUID.fromString(authentication.getName()))
+                        .orElseThrow(() -> new NotFoundException("User not found"));
 
-        JUser user = userRepository.findById(userId)
-                .orElseThrow(() -> new NotFoundException("User not found"));
+        JUser user =
+                userRepository
+                        .findById(userId)
+                        .orElseThrow(() -> new NotFoundException("User not found"));
 
-        RBACRules.authorize(RBACRules.roleOf(authentication), caller.getId(), user.getRole(), user.getId());
+        RBACRules.authorize(
+                RBACRules.roleOf(authentication), caller.getId(), user.getRole(), user.getId());
 
-        JHost host = hostRepository.findByIdAndUserId(hostId, user.getId())
-                .orElseThrow(() -> new NotFoundException("Host not found"));
+        JHost host =
+                hostRepository
+                        .findByIdAndUserId(hostId, user.getId())
+                        .orElseThrow(() -> new NotFoundException("Host not found"));
 
-        PageRequest pageable = PageRequest.of(
-                page - 1,
-                size,
-                Sort.by(
-                        "asc".equalsIgnoreCase(order) ?
-                                Sort.Direction.ASC :
-                                Sort.Direction.DESC,
-                        "createdAt", "id"));
+        PageRequest pageable =
+                PageRequest.of(
+                        page - 1,
+                        size,
+                        Sort.by(
+                                "asc".equalsIgnoreCase(order)
+                                        ? Sort.Direction.ASC
+                                        : Sort.Direction.DESC,
+                                "createdAt",
+                                "id"));
 
         PageResponse<EventLog> eventLogs =
-                eventLogMapper.toPageResponse(eventLogRepository.findByHostId(host.getId(), pageable), page, size);
+                eventLogMapper.toPageResponse(
+                        eventLogRepository.findByHostId(host.getId(), pageable), page, size);
 
         hostEventService.logEvent(
                 hostEventService.recordHost(caller, request),
@@ -79,34 +95,52 @@ public class EventLogService {
         return eventLogs;
     }
 
-    public EventLogDetails getEventLog(UUID userId, UUID hostId, UUID logId,
-            Authentication authentication, HttpServletRequest request) {
-        FoundEventLog found = transactionTemplate.execute(status -> {
-            JUser caller = userRepository.findById(UUID.fromString(authentication.getName()))
-                    .orElseThrow(() -> new NotFoundException("User not found"));
+    public EventLogDetails getEventLog(
+            UUID userId,
+            UUID hostId,
+            UUID logId,
+            Authentication authentication,
+            HttpServletRequest request) {
+        FoundEventLog found =
+                transactionTemplate.execute(status -> {
+                    JUser caller =
+                            userRepository
+                                    .findById(UUID.fromString(authentication.getName()))
+                                    .orElseThrow(() -> new NotFoundException("User not found"));
 
-            JUser user = userRepository.findById(userId)
-                    .orElseThrow(() -> new NotFoundException("User not found"));
+                    JUser user =
+                            userRepository
+                                    .findById(userId)
+                                    .orElseThrow(() -> new NotFoundException("User not found"));
 
-            RBACRules.authorize(RBACRules.roleOf(authentication), caller.getId(), user.getRole(), user.getId());
+                    RBACRules.authorize(
+                            RBACRules.roleOf(authentication),
+                            caller.getId(),
+                            user.getRole(),
+                            user.getId());
 
-            JHost host = hostRepository.findByIdAndUserId(hostId, user.getId())
-                    .orElseThrow(() -> new NotFoundException("Host not found"));
+                    JHost host =
+                            hostRepository
+                                    .findByIdAndUserId(hostId, user.getId())
+                                    .orElseThrow(() -> new NotFoundException("Host not found"));
 
-            EventLog eventLog = eventLogRepository.findByIdAndHostId(logId, host.getId())
-                    .map(eventLogMapper::toDomain)
-                    .orElseThrow(() -> new NotFoundException("Event log not found"));
+                    EventLog eventLog =
+                            eventLogRepository
+                                    .findByIdAndHostId(logId, host.getId())
+                                    .map(eventLogMapper::toDomain)
+                                    .orElseThrow(
+                                            () -> new NotFoundException("Event log not found"));
 
-            Host hostRecord = hostMapper.toDomain(host);
+                    Host hostRecord = hostMapper.toDomain(host);
 
-            hostEventService.logEvent(
-                    hostEventService.recordHost(caller, request),
-                    EventLogSeverity.INFO,
-                    "[HOST]: Event log " + eventLog.id() + " read",
-                    request);
+                    hostEventService.logEvent(
+                            hostEventService.recordHost(caller, request),
+                            EventLogSeverity.INFO,
+                            "[HOST]: Event log " + eventLog.id() + " read",
+                            request);
 
-            return new FoundEventLog(eventLog, hostRecord);
-        });
+                    return new FoundEventLog(eventLog, hostRecord);
+                });
 
         return eventLogMapper.toDetails(
                 found.eventLog(),

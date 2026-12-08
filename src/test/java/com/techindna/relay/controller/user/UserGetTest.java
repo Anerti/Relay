@@ -32,20 +32,15 @@ class UserGetTest extends TestcontainersConfig {
     private static final String CLIENT_IP = "203.0.113.7";
     private static final String FORBIDDEN = "Cannot access this resource.";
 
-    @Autowired
-    private MockMvc mockMvc;
+    @Autowired private MockMvc mockMvc;
 
-    @Autowired
-    private UserRepository userRepository;
+    @Autowired private UserRepository userRepository;
 
-    @Autowired
-    private HostRepository hostRepository;
+    @Autowired private HostRepository hostRepository;
 
-    @Autowired
-    private EventLogRepository eventLogRepository;
+    @Autowired private EventLogRepository eventLogRepository;
 
-    @Autowired
-    private JwtTokenProvider jwtTokenProvider;
+    @Autowired private JwtTokenProvider jwtTokenProvider;
 
     @BeforeEach
     void clean() {
@@ -116,9 +111,13 @@ class UserGetTest extends TestcontainersConfig {
     void tokenWithoutRoleIsForbidden() throws Exception {
         JUser user = createUser("jdoe", UserRole.GUEST);
 
-        getUser(user.getId().toString(), jwtTokenProvider.generateToken(user.getId().toString(), null, CLIENT_IP))
+        getUser(
+                        user.getId().toString(),
+                        jwtTokenProvider.generateToken(user.getId().toString(), null, CLIENT_IP))
                 .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.message").value("Insufficient privileges to access this resource"));
+                .andExpect(
+                        jsonPath("$.message")
+                                .value("Insufficient privileges to access this resource"));
     }
 
     @Test
@@ -170,10 +169,14 @@ class UserGetTest extends TestcontainersConfig {
     void tokenFromAnotherIpIsForbidden() throws Exception {
         JUser user = createUser("jdoe", UserRole.GUEST);
 
-        getUser(user.getId().toString(),
-                jwtTokenProvider.generateToken(user.getId().toString(), "GUEST", "198.51.100.1"))
+        getUser(
+                        user.getId().toString(),
+                        jwtTokenProvider.generateToken(
+                                user.getId().toString(), "GUEST", "198.51.100.1"))
                 .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.message").value("Cannot access this resource from the current IP address."));
+                .andExpect(
+                        jsonPath("$.message")
+                                .value("Cannot access this resource from the current IP address."));
     }
 
     @Test
@@ -211,28 +214,31 @@ class UserGetTest extends TestcontainersConfig {
     }
 
     private JUser createUser(String username, UserRole role) {
-        return userRepository.saveAndFlush(JUser.builder()
-                .username(username)
-                .password("hash")
-                .firstName("John")
-                .lastName("Doe")
-                .email(username + "@example.com")
-                .verified(true)
-                .role(role)
-                .build());
+        return userRepository.saveAndFlush(
+                JUser.builder()
+                        .username(username)
+                        .password("hash")
+                        .firstName("John")
+                        .lastName("Doe")
+                        .email(username + "@example.com")
+                        .verified(true)
+                        .role(role)
+                        .build());
     }
 
     private String tokenFor(JUser user) {
-        return jwtTokenProvider.generateToken(user.getId().toString(), user.getRole().name(), CLIENT_IP);
+        return jwtTokenProvider.generateToken(
+                user.getId().toString(), user.getRole().name(), CLIENT_IP);
     }
 
     private ResultActions getUser(String userId, String token) throws Exception {
         return perform(get("/users/{userId}", userId), token);
     }
 
-    private ResultActions perform(MockHttpServletRequestBuilder builder, String token) throws Exception {
-        return mockMvc.perform(builder
-                .with(request -> {
+    private ResultActions perform(MockHttpServletRequestBuilder builder, String token)
+            throws Exception {
+        return mockMvc.perform(
+                builder.with(request -> {
                     request.setRemoteAddr(CLIENT_IP);
                     if (token != null) {
                         request.addHeader(HttpHeaders.AUTHORIZATION, "Bearer " + token);

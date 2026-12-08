@@ -25,7 +25,9 @@ public class ConversationController {
 
     private final ConversationService conversationService;
 
-    @GetMapping(value = "/users/{userId}/conversations", produces = MediaType.APPLICATION_JSON_VALUE)
+    @GetMapping(
+            value = "/users/{userId}/conversations",
+            produces = MediaType.APPLICATION_JSON_VALUE)
     public PageResponse<Conversation> listConversations(
             @PathVariable UUID userId,
             @RequestParam(required = false) String search,
@@ -34,7 +36,8 @@ public class ConversationController {
             @RequestParam(defaultValue = "20") int size,
             Authentication authentication,
             HttpServletRequest request) {
-        return conversationService.listConversations(userId, search, order, page, size, authentication, request);
+        return conversationService.listConversations(
+                userId, search, order, page, size, authentication, request);
     }
 
     @GetMapping(

@@ -55,26 +55,19 @@ class AuthUnlockAccountTest extends TestcontainersConfig {
 
     private final ObjectMapper objectMapper = new ObjectMapper();
 
-    @Autowired
-    private MockMvc mockMvc;
+    @Autowired private MockMvc mockMvc;
 
-    @Autowired
-    private UserRepository userRepository;
+    @Autowired private UserRepository userRepository;
 
-    @Autowired
-    private HostRepository hostRepository;
+    @Autowired private HostRepository hostRepository;
 
-    @Autowired
-    private EventLogRepository eventLogRepository;
+    @Autowired private EventLogRepository eventLogRepository;
 
-    @Autowired
-    private StringRedisTemplate redis;
+    @Autowired private StringRedisTemplate redis;
 
-    @Autowired
-    private PasswordEncoder passwordEncoder;
+    @Autowired private PasswordEncoder passwordEncoder;
 
-    @MockitoSpyBean
-    private EmailService emailService;
+    @MockitoSpyBean private EmailService emailService;
 
     @BeforeEach
     void clean() {
@@ -90,33 +83,40 @@ class AuthUnlockAccountTest extends TestcontainersConfig {
 
         unlock("jdoe@example.com", CLIENT_IP)
                 .andExpect(status().isAccepted())
-                .andExpect(jsonPath("$.message").value(
-                        "A verification link has been sent to your email to unlock your account"));
+                .andExpect(
+                        jsonPath("$.message")
+                                .value(
+                                        "A verification link has been sent to your email to unlock your account"));
 
         String key = redis.keys(TOKEN_PREFIX + "*").iterator().next();
         assertThat(redis.opsForValue().get(key)).isEqualTo("UNLOCK_ACCOUNT:" + user.getId());
         assertThat(redis.getExpire(key, TimeUnit.SECONDS)).isPositive().isLessThanOrEqualTo(900);
 
         String token = key.substring(TOKEN_PREFIX.length());
-        assertThat(latestEmail()).contains(
-                "jdoe@example.com",
-                "Unlock your account",
-                "This link expires in", "15 minutes",
-                "http://localhost:8080/auth/verify/" + token,
-                CLIENT_IP,
-                "Europe",
-                "Portugal",
-                "Lisbon",
-                "Europe/Lisbon",
-                "38.7167",
-                "-9.1333",
-                "20 km",
-                "MEO - SERVICOS DE COMUNICACOES E MULTIMEDIA S.A.",
-                USER_AGENT)
+        assertThat(latestEmail())
+                .contains(
+                        "jdoe@example.com",
+                        "Unlock your account",
+                        "This link expires in",
+                        "15 minutes",
+                        "http://localhost:8080/auth/verify/" + token,
+                        CLIENT_IP,
+                        "Europe",
+                        "Portugal",
+                        "Lisbon",
+                        "Europe/Lisbon",
+                        "38.7167",
+                        "-9.1333",
+                        "20 km",
+                        "MEO - SERVICOS DE COMUNICACOES E MULTIMEDIA S.A.",
+                        USER_AGENT)
                 .doesNotContain("N/A")
                 .containsPattern("Requested At\\s+\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z");
 
-        JHost host = hostRepository.findByUserAndIpAddress(user, InetAddress.ofLiteral(CLIENT_IP)).orElseThrow();
+        JHost host =
+                hostRepository
+                        .findByUserAndIpAddress(user, InetAddress.ofLiteral(CLIENT_IP))
+                        .orElseThrow();
         assertThat(host.getLastSeenAt()).isNotNull();
 
         assertThat(eventLogRepository.count()).isOne();
@@ -131,8 +131,7 @@ class AuthUnlockAccountTest extends TestcontainersConfig {
     void emailIsNormalizedBeforeLookup() throws Exception {
         createUser(UserStatus.LOCKED);
 
-        unlock("  JDoe@Example.com  ", CLIENT_IP)
-                .andExpect(status().isAccepted());
+        unlock("  JDoe@Example.com  ", CLIENT_IP).andExpect(status().isAccepted());
 
         assertThat(redis.keys(TOKEN_PREFIX + "*")).hasSize(1);
     }
@@ -179,8 +178,7 @@ class AuthUnlockAccountTest extends TestcontainersConfig {
     void unverifiedLockedAccountCanStillRequestUnlock() throws Exception {
         createUser(UserStatus.LOCKED, false);
 
-        unlock("jdoe@example.com", CLIENT_IP)
-                .andExpect(status().isAccepted());
+        unlock("jdoe@example.com", CLIENT_IP).andExpect(status().isAccepted());
 
         assertThat(redis.keys(TOKEN_PREFIX + "*")).hasSize(1);
         assertThat(eventLogRepository.findAll().getFirst().getDescription())
@@ -190,16 +188,22 @@ class AuthUnlockAccountTest extends TestcontainersConfig {
     @Test
     void bannedHostIsForbiddenAndLogged() throws Exception {
         JUser user = createUser(UserStatus.LOCKED);
-        JHost bannedHost = hostRepository.saveAndFlush(JHost.builder()
-                .user(user)
-                .ipAddress(InetAddress.ofLiteral(CLIENT_IP))
-                .status(HostStatus.BANNED)
-                .build());
+        JHost bannedHost =
+                hostRepository.saveAndFlush(
+                        JHost.builder()
+                                .user(user)
+                                .ipAddress(InetAddress.ofLiteral(CLIENT_IP))
+                                .status(HostStatus.BANNED)
+                                .build());
 
         unlock("jdoe@example.com", CLIENT_IP)
                 .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.message").value(
-                        "Host " + CLIENT_IP + " is banned from accessing this account"));
+                .andExpect(
+                        jsonPath("$.message")
+                                .value(
+                                        "Host "
+                                                + CLIENT_IP
+                                                + " is banned from accessing this account"));
 
         assertThat(redis.keys(TOKEN_PREFIX + "*")).isEmpty();
         verify(emailService, never()).sendMail(any());
@@ -215,16 +219,21 @@ class AuthUnlockAccountTest extends TestcontainersConfig {
     @Test
     void bannedHostIsCheckedBeforeAccountStatus() throws Exception {
         JUser user = createUser(UserStatus.ACTIVE);
-        hostRepository.saveAndFlush(JHost.builder()
-                .user(user)
-                .ipAddress(InetAddress.ofLiteral(CLIENT_IP))
-                .status(HostStatus.BANNED)
-                .build());
+        hostRepository.saveAndFlush(
+                JHost.builder()
+                        .user(user)
+                        .ipAddress(InetAddress.ofLiteral(CLIENT_IP))
+                        .status(HostStatus.BANNED)
+                        .build());
 
         unlock("jdoe@example.com", CLIENT_IP)
                 .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.message").value(
-                        "Host " + CLIENT_IP + " is banned from accessing this account"));
+                .andExpect(
+                        jsonPath("$.message")
+                                .value(
+                                        "Host "
+                                                + CLIENT_IP
+                                                + " is banned from accessing this account"));
 
         assertThat(redis.keys(TOKEN_PREFIX + "*")).isEmpty();
         verify(emailService, never()).sendMail(any());
@@ -235,14 +244,14 @@ class AuthUnlockAccountTest extends TestcontainersConfig {
     @Test
     void anotherHostCanStillRequestUnlockWhenOneIsBanned() throws Exception {
         JUser user = createUser(UserStatus.LOCKED);
-        hostRepository.saveAndFlush(JHost.builder()
-                .user(user)
-                .ipAddress(InetAddress.ofLiteral(CLIENT_IP))
-                .status(HostStatus.BANNED)
-                .build());
+        hostRepository.saveAndFlush(
+                JHost.builder()
+                        .user(user)
+                        .ipAddress(InetAddress.ofLiteral(CLIENT_IP))
+                        .status(HostStatus.BANNED)
+                        .build());
 
-        unlock("jdoe@example.com", UNKNOWN_GEOIP_IP)
-                .andExpect(status().isAccepted());
+        unlock("jdoe@example.com", UNKNOWN_GEOIP_IP).andExpect(status().isAccepted());
 
         assertThat(redis.keys(TOKEN_PREFIX + "*")).hasSize(1);
     }
@@ -272,10 +281,11 @@ class AuthUnlockAccountTest extends TestcontainersConfig {
     void textOnlyClientIsNotAcceptableBeforeAnythingIsSent() throws Exception {
         createUser(UserStatus.LOCKED);
 
-        mockMvc.perform(post("/auth/unlock")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"email\": \"jdoe@example.com\"}")
-                        .accept(MediaType.TEXT_PLAIN))
+        mockMvc.perform(
+                        post("/auth/unlock")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"email\": \"jdoe@example.com\"}")
+                                .accept(MediaType.TEXT_PLAIN))
                 .andExpect(status().isNotAcceptable())
                 .andExpect(jsonPath("$.message").value("Not acceptable."));
 
@@ -318,7 +328,9 @@ class AuthUnlockAccountTest extends TestcontainersConfig {
 
         unlock("jdoe@example.com", CLIENT_IP)
                 .andExpect(status().isInternalServerError())
-                .andExpect(jsonPath("$.message").value("Something went wrong, please try again later"));
+                .andExpect(
+                        jsonPath("$.message")
+                                .value("Something went wrong, please try again later"));
 
         assertThat(redis.keys(TOKEN_PREFIX + "*")).isEmpty();
         assertThat(hostRepository.count()).isZero();
@@ -348,15 +360,16 @@ class AuthUnlockAccountTest extends TestcontainersConfig {
     }
 
     private JUser createUser(UserStatus status, boolean verified) {
-        return userRepository.saveAndFlush(JUser.builder()
-                .username("jdoe")
-                .password(passwordEncoder.encode(PASSWORD))
-                .firstName("John")
-                .lastName("Doe")
-                .email("jdoe@example.com")
-                .verified(verified)
-                .status(status)
-                .build());
+        return userRepository.saveAndFlush(
+                JUser.builder()
+                        .username("jdoe")
+                        .password(passwordEncoder.encode(PASSWORD))
+                        .firstName("John")
+                        .lastName("Doe")
+                        .email("jdoe@example.com")
+                        .verified(verified)
+                        .status(status)
+                        .build());
     }
 
     private ResultActions unlock(String email) throws Exception {
@@ -364,18 +377,23 @@ class AuthUnlockAccountTest extends TestcontainersConfig {
     }
 
     private ResultActions unlock(String email, String ipAddress) throws Exception {
-        MockHttpServletRequestBuilder request = post("/auth/unlock")
-                .with(builder -> {
-                    builder.setRemoteAddr(ipAddress);
-                    return builder;
-                })
-                .header(HttpHeaders.USER_AGENT, USER_AGENT)
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(objectMapper.writeValueAsString(new UnlockAccountInput(email)));
+        MockHttpServletRequestBuilder request =
+                post("/auth/unlock")
+                        .with(builder -> {
+                            builder.setRemoteAddr(ipAddress);
+                            return builder;
+                        })
+                        .header(HttpHeaders.USER_AGENT, USER_AGENT)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new UnlockAccountInput(email)));
         return mockMvc.perform(request);
     }
 
     private static String latestEmail() {
-        return RestClient.create(mailpitApiUrl()).get().uri("/message/latest").retrieve().body(String.class);
+        return RestClient.create(mailpitApiUrl())
+                .get()
+                .uri("/message/latest")
+                .retrieve()
+                .body(String.class);
     }
 }

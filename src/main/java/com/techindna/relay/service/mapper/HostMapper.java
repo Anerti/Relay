@@ -13,9 +13,10 @@ import org.springframework.stereotype.Component;
 @Component
 public class HostMapper {
 
-    private static final GeoIp NO_GEOIP = new GeoIp(
-            null, null, null, null, null, null, null, null, null,
-            null, null, null, null, null, null, null, null, null);
+    private static final GeoIp NO_GEOIP =
+            new GeoIp(
+                    null, null, null, null, null, null, null, null, null, null, null, null, null,
+                    null, null, null, null, null);
 
     public Host toDomain(JHost host) {
         return new Host(
@@ -51,8 +52,6 @@ public class HostMapper {
         List<Host> data = hosts.getContent().stream().map(this::toDomain).toList();
 
         return new PageResponse<>(
-                data.isEmpty() ? null : data,
-                new Meta(page, size, hosts.getTotalElements())
-        );
+                data.isEmpty() ? null : data, new Meta(page, size, hosts.getTotalElements()));
     }
 }

@@ -27,8 +27,7 @@ public class ErrorBody {
 
     private String message;
 
-    @Builder.Default
-    private Instant timestamp = Instant.now();
+    @Builder.Default private Instant timestamp = Instant.now();
 
     private static final ObjectMapper MAPPER = new ObjectMapper();
 

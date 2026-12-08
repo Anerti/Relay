@@ -38,25 +38,41 @@ public class ChangeEmailService {
             ChangeEmailInput input, Authentication authentication, HttpServletRequest request) {
         String newEmail = authValidator.validateChangeEmail(input);
 
-        JUser user = userRepository.findById(UUID.fromString(authentication.getName()))
-                .orElseThrow(() -> new UnauthorizedException(INVALID_CREDENTIALS_MESSAGE));
+        JUser user =
+                userRepository
+                        .findById(UUID.fromString(authentication.getName()))
+                        .orElseThrow(() -> new UnauthorizedException(INVALID_CREDENTIALS_MESSAGE));
 
         JHost host = hostEventService.recordHost(user, request);
 
         if (!passwordEncoder.matches(input.password(), user.getPassword())) {
             hostEventService.logEvent(
-                    host, EventLogSeverity.MEDIUM, "[EMAIL]: Operation failed due to invalid credentials", request);
+                    host,
+                    EventLogSeverity.MEDIUM,
+                    "[EMAIL]: Operation failed due to invalid credentials",
+                    request);
             throw new UnauthorizedException(INVALID_CREDENTIALS_MESSAGE);
         }
 
-        hostEventService.rejectLockedAccount(user, host, EventLogSeverity.MEDIUM,
+        hostEventService.rejectLockedAccount(
+                user,
+                host,
+                EventLogSeverity.MEDIUM,
                 "[EMAIL]: Operation failed due to locked account",
-                "This account is locked and cannot change its email address.", request);
-        hostEventService.rejectUnverifiedAccount(user, host, EventLogSeverity.MEDIUM,
+                "This account is locked and cannot change its email address.",
+                request);
+        hostEventService.rejectUnverifiedAccount(
+                user,
+                host,
+                EventLogSeverity.MEDIUM,
                 "[EMAIL]: Operation failed due to unverified account",
-                "Account has not been verified", request);
-        hostEventService.rejectBannedHost(host, EventLogSeverity.MEDIUM,
-                "[EMAIL]: Operation failed due to banned host", request);
+                "Account has not been verified",
+                request);
+        hostEventService.rejectBannedHost(
+                host,
+                EventLogSeverity.MEDIUM,
+                "[EMAIL]: Operation failed due to banned host",
+                request);
 
         if (newEmail.equals(user.getEmail())) {
             throw new UnprocessableContentException("New email must differ from the current email");
@@ -65,7 +81,8 @@ public class ChangeEmailService {
             throw new ConflictException("Cannot use this email");
         }
 
-        hostEventService.logEvent(host, EventLogSeverity.INFO, "[EMAIL]: Change requested", request);
+        hostEventService.logEvent(
+                host, EventLogSeverity.INFO, "[EMAIL]: Change requested", request);
 
         verificationEmailService.sendChangeEmailVerification(user, newEmail, request);
 

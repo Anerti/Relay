@@ -56,26 +56,19 @@ class AuthLoginTest extends TestcontainersConfig {
     private static final String LOGIN_IP = "203.0.113.42";
     private static final String INVALID_CREDENTIALS = "Invalid username/email or password.";
 
-    @Autowired
-    private MockMvc mockMvc;
+    @Autowired private MockMvc mockMvc;
 
-    @Autowired
-    private UserRepository userRepository;
+    @Autowired private UserRepository userRepository;
 
-    @Autowired
-    private HostRepository hostRepository;
+    @Autowired private HostRepository hostRepository;
 
-    @Autowired
-    private EventLogRepository eventLogRepository;
+    @Autowired private EventLogRepository eventLogRepository;
 
-    @Autowired
-    private StringRedisTemplate redis;
+    @Autowired private StringRedisTemplate redis;
 
-    @MockitoSpyBean
-    private PasswordEncoder passwordEncoder;
+    @MockitoSpyBean private PasswordEncoder passwordEncoder;
 
-    @MockitoSpyBean
-    private EmailService emailService;
+    @MockitoSpyBean private EmailService emailService;
 
     @BeforeEach
     void clean() {
@@ -91,24 +84,30 @@ class AuthLoginTest extends TestcontainersConfig {
 
         login(body("JDoe", null, PASSWORD), LOGIN_IP)
                 .andExpect(status().isAccepted())
-                .andExpect(jsonPath("$.message").value("A verification link has been sent to your email"));
+                .andExpect(
+                        jsonPath("$.message")
+                                .value("A verification link has been sent to your email"));
 
         String key = redis.keys(TOKEN_PREFIX + "*").iterator().next();
         assertThat(redis.opsForValue().get(key)).isEqualTo("LOGIN:" + user.getId());
 
         String token = key.substring(TOKEN_PREFIX.length());
-        assertThat(latestEmail()).contains(
-                "jdoe@example.com",
-                "Sign in to your account",
-                "http://localhost:8080/auth/verify/" + token,
-                "203.0.113.42",
-                "Lisbon",
-                "Europe/Lisbon",
-                "MEO - SERVICOS DE COMUNICACOES E MULTIMEDIA S.A.")
+        assertThat(latestEmail())
+                .contains(
+                        "jdoe@example.com",
+                        "Sign in to your account",
+                        "http://localhost:8080/auth/verify/" + token,
+                        "203.0.113.42",
+                        "Lisbon",
+                        "Europe/Lisbon",
+                        "MEO - SERVICOS DE COMUNICACOES E MULTIMEDIA S.A.")
                 .doesNotContain("Username jdoe", "Name John Doe", "Email jdoe@example.com")
                 .containsPattern("Requested At\\s+\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z");
 
-        JHost host = hostRepository.findByUserAndIpAddress(user, InetAddress.ofLiteral(LOGIN_IP)).orElseThrow();
+        JHost host =
+                hostRepository
+                        .findByUserAndIpAddress(user, InetAddress.ofLiteral(LOGIN_IP))
+                        .orElseThrow();
         assertThat(host.getStatus()).isEqualTo(HostStatus.AUTHORIZED);
         assertThat(host.getLastSeenAt()).isNotNull();
 
@@ -155,8 +154,7 @@ class AuthLoginTest extends TestcontainersConfig {
 
     @Test
     void unknownUserStillHashesPassword() throws Exception {
-        login(body("unknown", null, PASSWORD), LOGIN_IP)
-                .andExpect(status().isUnauthorized());
+        login(body("unknown", null, PASSWORD), LOGIN_IP).andExpect(status().isUnauthorized());
 
         verify(passwordEncoder).encode(PASSWORD);
     }
@@ -168,11 +166,14 @@ class AuthLoginTest extends TestcontainersConfig {
         CountDownLatch start = new CountDownLatch(1);
         List<Future<Integer>> statuses = new ArrayList<>();
         for (int i = 0; i < 6; i++) {
-            statuses.add(pool.submit(() -> {
-                start.await();
-                return login(body("jdoe", null, "WrongPassword1!"), "198.51.100.99")
-                        .andReturn().getResponse().getStatus();
-            }));
+            statuses.add(
+                    pool.submit(() -> {
+                        start.await();
+                        return login(body("jdoe", null, "WrongPassword1!"), "198.51.100.99")
+                                .andReturn()
+                                .getResponse()
+                                .getStatus();
+                    }));
         }
         start.countDown();
 
@@ -197,8 +198,10 @@ class AuthLoginTest extends TestcontainersConfig {
 
         login(body("jdoe", null, PASSWORD), LOGIN_IP)
                 .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.message").value(
-                        "This account has been locked after too many unsuccessful sign-in attempts."));
+                .andExpect(
+                        jsonPath("$.message")
+                                .value(
+                                        "This account has been locked after too many unsuccessful sign-in attempts."));
 
         assertThat(redis.keys(TOKEN_PREFIX + "*")).isEmpty();
         assertThat(hostRepository.count()).isOne();
@@ -211,7 +214,9 @@ class AuthLoginTest extends TestcontainersConfig {
 
         login(body("jdoe", null, PASSWORD), LOGIN_IP)
                 .andExpect(status().isAccepted())
-                .andExpect(jsonPath("$.message").value("A verification link has been sent to your email"));
+                .andExpect(
+                        jsonPath("$.message")
+                                .value("A verification link has been sent to your email"));
 
         String key = redis.keys(TOKEN_PREFIX + "*").iterator().next();
         assertThat(redis.opsForValue().get(key)).isEqualTo("LOGIN:" + user.getId());
@@ -225,7 +230,9 @@ class AuthLoginTest extends TestcontainersConfig {
 
         login(body("jdoe", null, PASSWORD), LOGIN_IP)
                 .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.message").value("Verify your email address before signing in."));
+                .andExpect(
+                        jsonPath("$.message")
+                                .value("Verify your email address before signing in."));
 
         assertThat(redis.keys(TOKEN_PREFIX + "*")).isEmpty();
         assertThat(hostRepository.count()).isOne();
@@ -235,16 +242,21 @@ class AuthLoginTest extends TestcontainersConfig {
     @Test
     void bannedHostIsForbidden() throws Exception {
         JUser user = createUser(true, UserStatus.ACTIVE);
-        hostRepository.saveAndFlush(JHost.builder()
-                .user(user)
-                .ipAddress(InetAddress.ofLiteral(LOGIN_IP))
-                .status(HostStatus.BANNED)
-                .build());
+        hostRepository.saveAndFlush(
+                JHost.builder()
+                        .user(user)
+                        .ipAddress(InetAddress.ofLiteral(LOGIN_IP))
+                        .status(HostStatus.BANNED)
+                        .build());
 
         login(body("jdoe", null, PASSWORD), LOGIN_IP)
                 .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.message").value(
-                        "Host " + LOGIN_IP + " is banned from accessing this account"));
+                .andExpect(
+                        jsonPath("$.message")
+                                .value(
+                                        "Host "
+                                                + LOGIN_IP
+                                                + " is banned from accessing this account"));
 
         assertThat(redis.keys(TOKEN_PREFIX + "*")).isEmpty();
         assertThat(hostRepository.findAll().getFirst().getStatus()).isEqualTo(HostStatus.BANNED);
@@ -254,14 +266,14 @@ class AuthLoginTest extends TestcontainersConfig {
     @Test
     void anotherHostCanStillLogInWhenOneIsBanned() throws Exception {
         JUser user = createUser(true, UserStatus.ACTIVE);
-        hostRepository.saveAndFlush(JHost.builder()
-                .user(user)
-                .ipAddress(InetAddress.ofLiteral(LOGIN_IP))
-                .status(HostStatus.BANNED)
-                .build());
+        hostRepository.saveAndFlush(
+                JHost.builder()
+                        .user(user)
+                        .ipAddress(InetAddress.ofLiteral(LOGIN_IP))
+                        .status(HostStatus.BANNED)
+                        .build());
 
-        login(body("jdoe", null, PASSWORD), "198.51.100.7")
-                .andExpect(status().isAccepted());
+        login(body("jdoe", null, PASSWORD), "198.51.100.7").andExpect(status().isAccepted());
 
         assertThat(redis.keys(TOKEN_PREFIX + "*")).hasSize(1);
     }
@@ -269,15 +281,13 @@ class AuthLoginTest extends TestcontainersConfig {
     @Test
     void missingUsernameAndEmailIsUnprocessable() throws Exception {
         assertUnprocessable(
-                body(null, null, PASSWORD),
-                "Username or email is required and cannot be blank");
+                body(null, null, PASSWORD), "Username or email is required and cannot be blank");
     }
 
     @Test
     void blankUsernameWithoutEmailIsUnprocessable() throws Exception {
         assertUnprocessable(
-                body("  ", null, PASSWORD),
-                "Username or email is required and cannot be blank");
+                body("  ", null, PASSWORD), "Username or email is required and cannot be blank");
     }
 
     @Test
@@ -307,21 +317,22 @@ class AuthLoginTest extends TestcontainersConfig {
 
     @Test
     void blankPasswordIsUnprocessable() throws Exception {
-        assertUnprocessable(
-                body("jdoe", null, ""), "password is required and cannot be blank");
+        assertUnprocessable(body("jdoe", null, ""), "password is required and cannot be blank");
     }
 
     @Test
     void malformedBodyIsBadRequest() throws Exception {
-        login("{").andExpect(status().isBadRequest())
+        login("{")
+                .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value("Request body is missing or malformed."));
     }
 
     @Test
     void unsupportedContentTypeIsUnsupportedMediaType() throws Exception {
-        mockMvc.perform(post("/auth/login")
-                        .contentType(MediaType.TEXT_PLAIN)
-                        .content(body("jdoe", null, PASSWORD)))
+        mockMvc.perform(
+                        post("/auth/login")
+                                .contentType(MediaType.TEXT_PLAIN)
+                                .content(body("jdoe", null, PASSWORD)))
                 .andExpect(status().isUnsupportedMediaType())
                 .andExpect(jsonPath("$.message").value("Unsupported content type."));
     }
@@ -330,10 +341,11 @@ class AuthLoginTest extends TestcontainersConfig {
     void textOnlyClientIsNotAcceptableBeforeAnythingIsSaved() throws Exception {
         createUser(true, UserStatus.ACTIVE);
 
-        mockMvc.perform(post("/auth/login")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .accept(MediaType.TEXT_PLAIN)
-                        .content(body("jdoe", null, PASSWORD)))
+        mockMvc.perform(
+                        post("/auth/login")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .accept(MediaType.TEXT_PLAIN)
+                                .content(body("jdoe", null, PASSWORD)))
                 .andExpect(status().isNotAcceptable())
                 .andExpect(jsonPath("$.message").value("Not acceptable."));
 
@@ -357,7 +369,9 @@ class AuthLoginTest extends TestcontainersConfig {
 
         login(body("jdoe", null, PASSWORD), LOGIN_IP)
                 .andExpect(status().isInternalServerError())
-                .andExpect(jsonPath("$.message").value("Something went wrong, please try again later"));
+                .andExpect(
+                        jsonPath("$.message")
+                                .value("Something went wrong, please try again later"));
 
         assertThat(redis.keys(TOKEN_PREFIX + "*")).isEmpty();
         assertThat(hostRepository.count()).isZero();
@@ -380,15 +394,16 @@ class AuthLoginTest extends TestcontainersConfig {
     }
 
     private JUser createUser(boolean verified, UserStatus status) {
-        return userRepository.saveAndFlush(JUser.builder()
-                .username("jdoe")
-                .password(passwordEncoder.encode(PASSWORD))
-                .firstName("John")
-                .lastName("Doe")
-                .email("jdoe@example.com")
-                .verified(verified)
-                .status(status)
-                .build());
+        return userRepository.saveAndFlush(
+                JUser.builder()
+                        .username("jdoe")
+                        .password(passwordEncoder.encode(PASSWORD))
+                        .firstName("John")
+                        .lastName("Doe")
+                        .email("jdoe@example.com")
+                        .verified(verified)
+                        .status(status)
+                        .build());
     }
 
     private ResultActions login(String body) throws Exception {
@@ -396,14 +411,15 @@ class AuthLoginTest extends TestcontainersConfig {
     }
 
     private ResultActions login(String body, String ipAddress) throws Exception {
-        return mockMvc.perform(post("/auth/login")
-                .with(request -> {
-                    request.setRemoteAddr(ipAddress);
-                    return request;
-                })
-                .header(HttpHeaders.USER_AGENT, "AuthLoginTest")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(body));
+        return mockMvc.perform(
+                post("/auth/login")
+                        .with(request -> {
+                            request.setRemoteAddr(ipAddress);
+                            return request;
+                        })
+                        .header(HttpHeaders.USER_AGENT, "AuthLoginTest")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body));
     }
 
     private static String body(String username, String email, String password) {
@@ -419,6 +435,10 @@ class AuthLoginTest extends TestcontainersConfig {
     }
 
     private static String latestEmail() {
-        return RestClient.create(mailpitApiUrl()).get().uri("/message/latest").retrieve().body(String.class);
+        return RestClient.create(mailpitApiUrl())
+                .get()
+                .uri("/message/latest")
+                .retrieve()
+                .body(String.class);
     }
 }

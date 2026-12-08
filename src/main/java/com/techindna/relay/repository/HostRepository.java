@@ -26,11 +26,14 @@ public interface HostRepository extends JpaRepository<JHost, UUID> {
 
     @Transactional
     @Modifying(flushAutomatically = true)
-    @Query(value = """
-            INSERT INTO relay_app.host (user_id, ip_address, last_seen_at)
-            VALUES (:userId, CAST(:ipAddress AS inet), :lastSeenAt)
-            ON CONFLICT (user_id, ip_address) DO UPDATE SET last_seen_at = EXCLUDED.last_seen_at
-            """, nativeQuery = true)
+    @Query(
+            value =
+                    """
+                    INSERT INTO relay_app.host (user_id, ip_address, last_seen_at)
+                    VALUES (:userId, CAST(:ipAddress AS inet), :lastSeenAt)
+                    ON CONFLICT (user_id, ip_address) DO UPDATE SET last_seen_at = EXCLUDED.last_seen_at
+                    """,
+            nativeQuery = true)
     void upsertLastSeen(
             @Param("userId") UUID userId,
             @Param("ipAddress") String ipAddress,

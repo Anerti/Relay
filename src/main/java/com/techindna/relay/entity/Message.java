@@ -12,5 +12,4 @@ public record Message(
         MessageIssuer issuer,
         String content,
         Instant createdAt,
-        Instant updatedAt
-) {}
+        Instant updatedAt) {}

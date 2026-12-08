@@ -37,26 +37,40 @@ public class HostEventService {
 
     public void logEvent(
             JHost host, EventLogSeverity severity, String description, HttpServletRequest request) {
-        eventLogRepository.saveAndFlush(JEventLog.builder()
-                .host(host)
-                .userAgent(clientDataConfig.userAgent(request))
-                .severity(severity)
-                .description(description)
-                .build());
+        eventLogRepository.saveAndFlush(
+                JEventLog.builder()
+                        .host(host)
+                        .userAgent(clientDataConfig.userAgent(request))
+                        .severity(severity)
+                        .description(description)
+                        .build());
     }
 
-    public void rejectLockedAccount(JUser user, JHost host, EventLogSeverity severity,
-            String event, String message, HttpServletRequest request) {
+    public void rejectLockedAccount(
+            JUser user,
+            JHost host,
+            EventLogSeverity severity,
+            String event,
+            String message,
+            HttpServletRequest request) {
         ABACRules.rejectLocked(user, message, () -> logEvent(host, severity, event, request));
     }
 
-    public void rejectUnverifiedAccount(JUser user, JHost host, EventLogSeverity severity,
-            String event, String message, HttpServletRequest request) {
+    public void rejectUnverifiedAccount(
+            JUser user,
+            JHost host,
+            EventLogSeverity severity,
+            String event,
+            String message,
+            HttpServletRequest request) {
         ABACRules.rejectUnverified(user, message, () -> logEvent(host, severity, event, request));
     }
 
-    public void rejectBannedHost(JHost host, EventLogSeverity severity, String event, HttpServletRequest request) {
-        ABACRules.rejectBannedHost(host, clientDataConfig.ipAddress(request),
+    public void rejectBannedHost(
+            JHost host, EventLogSeverity severity, String event, HttpServletRequest request) {
+        ABACRules.rejectBannedHost(
+                host,
+                clientDataConfig.ipAddress(request),
                 () -> logEvent(host, severity, event, request));
     }
 }

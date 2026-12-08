@@ -27,31 +27,45 @@ public class UserTools {
 
     private final UserService userService;
 
-    @Tool(description = "List Relay accounts of one role, sorted by creation date. Superusers only.")
+    @Tool(
+            description =
+                    "List Relay accounts of one role, sorted by creation date. Superusers only.")
     public PageResponse<User> listUsers(
-            @ToolParam(required = false, description = "Text searched in username, first name, last name and email")
-            String search,
+            @ToolParam(
+                            required = false,
+                            description =
+                                    "Text searched in username, first name, last name and email")
+                    String search,
             @ToolParam(required = false, description = "guest (default) or superuser") String role,
             @ToolParam(required = false, description = OLDEST_FIRST) String order,
             @ToolParam(required = false, description = PAGE) Integer page,
             @ToolParam(required = false, description = SIZE) Integer size) {
-        return call(() -> userService.listUsers(search, order, role, pageOf(page), sizeOf(size), caller()));
+        return call(() ->
+                userService.listUsers(search, order, role, pageOf(page), sizeOf(size), caller()));
     }
 
-    @Tool(description = "Get the profile (username, names, email, role, status) of a Relay account,"
-            + " by default the caller's own.")
+    @Tool(
+            description =
+                    "Get the profile (username, names, email, role, status) of a Relay account,"
+                            + " by default the caller's own.")
     public User getUser(@ToolParam(required = false, description = ACCOUNT) String userId) {
         return call(() -> userService.getUser(accountOf(userId), caller()));
     }
 
-    @Tool(description = "Change the username, first name or last name of the caller's own account."
-            + " Omitted fields stay unchanged.")
+    @Tool(
+            description =
+                    "Change the username, first name or last name of the caller's own account."
+                            + " Omitted fields stay unchanged.")
     public User updateUser(
             @ToolParam(required = false, description = OWN_ACCOUNT) String userId,
             @ToolParam(required = false, description = "New username") String username,
             @ToolParam(required = false, description = "New first name") String firstName,
             @ToolParam(required = false, description = "New last name") String lastName) {
-        return call(() -> userService.updateUser(
-                accountOf(userId), new UpdateUserInput(username, firstName, lastName), caller(), request()));
+        return call(() ->
+                userService.updateUser(
+                        accountOf(userId),
+                        new UpdateUserInput(username, firstName, lastName),
+                        caller(),
+                        request()));
     }
 }

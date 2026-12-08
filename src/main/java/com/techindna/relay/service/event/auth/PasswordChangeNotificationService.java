@@ -22,19 +22,23 @@ public class PasswordChangeNotificationService {
     private final ClientDetailsService clientDetailsService;
 
     public void sendPasswordChangeNotification(JUser user, HttpServletRequest request) {
-        PasswordChangeEmail model = new PasswordChangeEmail(
-                user.getFirstName(),
-                DateTimeFormatter.ISO_INSTANT.format(Instant.now().truncatedTo(ChronoUnit.SECONDS)),
-                clientDetailsService.clientDetails(request));
+        PasswordChangeEmail model =
+                new PasswordChangeEmail(
+                        user.getFirstName(),
+                        DateTimeFormatter.ISO_INSTANT.format(
+                                Instant.now().truncatedTo(ChronoUnit.SECONDS)),
+                        clientDetailsService.clientDetails(request));
 
         try {
-            emailService.sendMail(new EmailDetails(
-                    EmailTemplate.PASSWORD_CHANGE_NOTIFICATION,
-                    user.getEmail(),
-                    "Your password was changed",
-                    model));
+            emailService.sendMail(
+                    new EmailDetails(
+                            EmailTemplate.PASSWORD_CHANGE_NOTIFICATION,
+                            user.getEmail(),
+                            "Your password was changed",
+                            model));
         } catch (MailException e) {
-            throw new InternalServerErrorException("Failed to send password-change notification email", e);
+            throw new InternalServerErrorException(
+                    "Failed to send password-change notification email", e);
         }
     }
 }

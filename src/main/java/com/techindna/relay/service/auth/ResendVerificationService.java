@@ -41,8 +41,10 @@ public class ResendVerificationService {
         String normalizedEmail = dataValidator.normalizeEmail(email);
         VerificationFlow flow = authValidator.validateResendLink(normalizedEmail, type);
 
-        JUser user = userRepository.findByEmail(normalizedEmail)
-                .orElseThrow(() -> new ForbiddenException(NO_PENDING_MESSAGE));
+        JUser user =
+                userRepository
+                        .findByEmail(normalizedEmail)
+                        .orElseThrow(() -> new ForbiddenException(NO_PENDING_MESSAGE));
 
         JHost host = hostEventService.recordHost(user, request);
         hostEventService.rejectBannedHost(
@@ -50,7 +52,10 @@ public class ResendVerificationService {
 
         if (!hasPendingVerification(user, flow)) {
             hostEventService.logEvent(
-                    host, EventLogSeverity.MEDIUM, "[RESEND FAILED]: no pending verification", request);
+                    host,
+                    EventLogSeverity.MEDIUM,
+                    "[RESEND FAILED]: no pending verification",
+                    request);
             throw new ForbiddenException(NO_PENDING_MESSAGE);
         }
 
@@ -58,11 +63,12 @@ public class ResendVerificationService {
                 host, EventLogSeverity.INFO, "[RESEND]: Verification link requested", request);
 
         verificationEmailService.resendVerification(user, flow, request);
-        return new MessageBody(switch (flow) {
-            case UNLOCK_ACCOUNT -> UNLOCK_MESSAGE;
-            case CHANGE_EMAIL -> NEW_EMAIL_MESSAGE;
-            case REGISTER, LOGIN, CHANGE_PASSWORD -> EMAIL_MESSAGE;
-        });
+        return new MessageBody(
+                switch (flow) {
+                    case UNLOCK_ACCOUNT -> UNLOCK_MESSAGE;
+                    case CHANGE_EMAIL -> NEW_EMAIL_MESSAGE;
+                    case REGISTER, LOGIN, CHANGE_PASSWORD -> EMAIL_MESSAGE;
+                });
     }
 
     private boolean hasPendingVerification(JUser user, VerificationFlow flow) {
