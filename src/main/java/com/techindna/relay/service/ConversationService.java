@@ -15,6 +15,7 @@ import com.techindna.relay.repository.model.JConversationMessage;
 import com.techindna.relay.repository.model.JConversation;
 import com.techindna.relay.repository.model.JHost;
 import com.techindna.relay.repository.model.JUser;
+import com.techindna.relay.security.RBACRules;
 import com.techindna.relay.service.ai.AiService;
 import com.techindna.relay.service.ai.Turn;
 import com.techindna.relay.service.enums.Issuer;
@@ -53,21 +54,21 @@ public class ConversationService {
     private final HostEventService hostEventService;
     private final TransactionTemplate transactionTemplate;
 
+    private record AuthorizedAccount(JUser caller, JUser user) {}
+
     @Transactional(noRollbackFor = ForbiddenException.class)
-    public PageResponse<Conversation> listConversations(String search, String order, int page, int size,
+    public PageResponse<Conversation> listConversations(UUID userId, String search, String order, int page, int size,
             Authentication authentication, HttpServletRequest request) {
         dataValidator.validateSearchString(search);
-        dataValidator.validatePagination(page, size);
 
-        JUser caller = userRepository.findById(UUID.fromString(authentication.getName()))
-                .orElseThrow(() -> new NotFoundException(USER_NOT_FOUND));
+        AuthorizedAccount account = authorizeAccount(userId, page, size, authentication);
 
-        JHost host = hostEventService.recordHost(caller, request);
-        assertAllowed(caller, host, "This account is locked and cannot list conversations.", request);
+        JHost host = hostEventService.recordHost(account.caller(), request);
+        assertAllowed(account.caller(), host, "This account is locked and cannot list conversations.", request);
 
         PageResponse<Conversation> conversations = conversationMapper.toPageResponse(
                 conversationRepository.findByUserIdAndSearch(
-                        caller.getId(),
+                        account.user().getId(),
                         (search == null || search.isBlank()) ? null : search.toLowerCase(Locale.ROOT),
                         PageRequest.of(
                                 page - 1,
@@ -87,18 +88,15 @@ public class ConversationService {
     }
 
     @Transactional(noRollbackFor = ForbiddenException.class)
-    public PageResponse<ConversationMessage> listConversationMessages(UUID conversationId, String order, int page,
-            int size, Authentication authentication, HttpServletRequest request) {
-        dataValidator.validatePagination(page, size);
+    public PageResponse<ConversationMessage> listConversationMessages(UUID userId, UUID conversationId, String order,
+            int page, int size, Authentication authentication, HttpServletRequest request) {
+        AuthorizedAccount account = authorizeAccount(userId, page, size, authentication);
 
-        JUser caller = userRepository.findById(UUID.fromString(authentication.getName()))
-                .orElseThrow(() -> new NotFoundException(USER_NOT_FOUND));
-
-        conversationRepository.findByIdAndUserId(conversationId, caller.getId())
+        conversationRepository.findByIdAndUserId(conversationId, account.user().getId())
                 .orElseThrow(() -> new NotFoundException(CONVERSATION_NOT_FOUND));
 
-        JHost host = hostEventService.recordHost(caller, request);
-        assertAllowed(caller, host, "This account is locked and cannot read conversations.", request);
+        JHost host = hostEventService.recordHost(account.caller(), request);
+        assertAllowed(account.caller(), host, "This account is locked and cannot read conversations.", request);
 
         PageResponse<ConversationMessage> messages = conversationMessageMapper.toPageResponse(
                 conversationMessageRepository.findByConversationIdAndDeletedAtIsNull(
@@ -159,6 +157,20 @@ public class ConversationService {
                 "[CONVERSATION]: Conversation " + conversation.getId() + " started", request);
 
         return conversationMessageMapper.toDomain(answer);
+    }
+
+    private AuthorizedAccount authorizeAccount(UUID userId, int page, int size, Authentication authentication) {
+        dataValidator.validatePagination(page, size);
+
+        JUser caller = userRepository.findById(UUID.fromString(authentication.getName()))
+                .orElseThrow(() -> new NotFoundException(USER_NOT_FOUND));
+
+        JUser user = userRepository.findById(userId)
+                .orElseThrow(() -> new NotFoundException(USER_NOT_FOUND));
+
+        RBACRules.authorize(RBACRules.roleOf(authentication), caller.getId(), user.getRole(), user.getId());
+
+        return new AuthorizedAccount(caller, user);
     }
 
     private void assertAllowed(JUser caller, JHost host, String lockedMessage, HttpServletRequest request) {

@@ -15,31 +15,33 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequiredArgsConstructor
-@RequestMapping("/conversations")
 public class ConversationController {
 
     private final ConversationService conversationService;
 
-    @GetMapping(produces = MediaType.APPLICATION_JSON_VALUE)
+    @GetMapping(value = "/users/{userId}/conversations", produces = MediaType.APPLICATION_JSON_VALUE)
     public PageResponse<Conversation> listConversations(
+            @PathVariable UUID userId,
             @RequestParam(required = false) String search,
             @RequestParam(defaultValue = "desc") String order,
             @RequestParam(defaultValue = "1") int page,
             @RequestParam(defaultValue = "20") int size,
             Authentication authentication,
             HttpServletRequest request) {
-        return conversationService.listConversations(search, order, page, size, authentication, request);
+        return conversationService.listConversations(userId, search, order, page, size, authentication, request);
     }
 
-    @GetMapping(value = "/{conversationId}", produces = MediaType.APPLICATION_JSON_VALUE)
+    @GetMapping(
+            value = "/users/{userId}/conversations/{conversationId}",
+            produces = MediaType.APPLICATION_JSON_VALUE)
     public PageResponse<ConversationMessage> listConversationMessages(
+            @PathVariable UUID userId,
             @PathVariable UUID conversationId,
             @RequestParam(defaultValue = "asc") String order,
             @RequestParam(defaultValue = "1") int page,
@@ -47,10 +49,11 @@ public class ConversationController {
             Authentication authentication,
             HttpServletRequest request) {
         return conversationService.listConversationMessages(
-                conversationId, order, page, size, authentication, request);
+                userId, conversationId, order, page, size, authentication, request);
     }
 
     @PostMapping(
+            value = "/conversations",
             consumes = MediaType.APPLICATION_JSON_VALUE,
             produces = MediaType.APPLICATION_JSON_VALUE)
     @ResponseStatus(HttpStatus.CREATED)

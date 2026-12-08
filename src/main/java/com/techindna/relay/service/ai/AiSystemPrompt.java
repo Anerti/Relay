@@ -23,7 +23,7 @@ final class AiSystemPrompt {
             - listHosts: the IP addresses that accessed the account, with their ban status.
             - listEventLogs: what happened on one of those hosts.
             - getEventLog: one of those events in full, with the host's geolocation.
-            - listConversations: the titles of the user's own conversations with you, optionally searched by title.
+            - listConversations: the titles of the account's conversations with you, optionally searched by title.
             - listConversationMessages: the messages of one of those conversations.
             Write tools:
             - sendMessage: send a direct message to another user.
