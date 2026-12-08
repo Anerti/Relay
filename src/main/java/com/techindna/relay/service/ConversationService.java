@@ -39,6 +39,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 @RequiredArgsConstructor
 public class ConversationService {
 
+    private static final String CONVERSATION_NOT_FOUND = "Conversation not found";
     private static final String USER_NOT_FOUND = "User not found";
 
     private final ConversationRepository conversationRepository;
@@ -83,6 +84,40 @@ public class ConversationService {
                 host, EventLogSeverity.INFO, "[CONVERSATION]: Conversations read", request);
 
         return conversations;
+    }
+
+    @Transactional(noRollbackFor = ForbiddenException.class)
+    public PageResponse<ConversationMessage> listConversationMessages(UUID conversationId, String order, int page,
+            int size, Authentication authentication, HttpServletRequest request) {
+        dataValidator.validatePagination(page, size);
+
+        JUser caller = userRepository.findById(UUID.fromString(authentication.getName()))
+                .orElseThrow(() -> new NotFoundException(USER_NOT_FOUND));
+
+        conversationRepository.findByIdAndUserId(conversationId, caller.getId())
+                .orElseThrow(() -> new NotFoundException(CONVERSATION_NOT_FOUND));
+
+        JHost host = hostEventService.recordHost(caller, request);
+        assertAllowed(caller, host, "This account is locked and cannot read conversations.", request);
+
+        PageResponse<ConversationMessage> messages = conversationMessageMapper.toPageResponse(
+                conversationMessageRepository.findByConversationIdAndDeletedAtIsNull(
+                        conversationId,
+                        PageRequest.of(
+                                page - 1,
+                                size,
+                                Sort.by(
+                                        "desc".equalsIgnoreCase(order) ?
+                                                Sort.Direction.DESC :
+                                                Sort.Direction.ASC,
+                                        "createdAt", "id"))),
+                page,
+                size);
+
+        hostEventService.logEvent(host, EventLogSeverity.INFO,
+                "[CONVERSATION]: Conversation " + conversationId + " read", request);
+
+        return messages;
     }
 
     public ConversationMessage createConversation(

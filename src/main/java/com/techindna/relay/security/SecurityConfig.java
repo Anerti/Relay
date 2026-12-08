@@ -88,6 +88,8 @@ public class SecurityConfig {
                                         .authenticated()
                                         .requestMatchers(HttpMethod.POST, "/conversations")
                                         .authenticated()
+                                        .requestMatchers(HttpMethod.GET, "/conversations/*")
+                                        .authenticated()
                                         .requestMatchers("/mcp")
                                         .authenticated()
                                         .anyRequest()

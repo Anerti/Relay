@@ -2681,30 +2681,68 @@ paths:
           format: uuid
     get:
       operationId: listConversationMessages
-      summary: List all messages of a conversation
+      summary: List the messages of a conversation
       description: >-
-        Returns the non-deleted conversation messages (human prompts and AI replies) of a
-        conversation the caller owns in chronological order (oldest first). Returns 404
-        when the conversation does not exist or belongs to another user. This endpoint
-        requires authentication.
+        Returns one page of the non-deleted conversation messages (human prompts and AI
+        replies) of a conversation the caller owns, sorted by creation date (ties broken
+        by conversation message ID), oldest first by default. Conversations owned by
+        another user are never readable: they are 404, like a conversation that does not
+        exist. Any role, or none, may read its own conversation. Reading records the
+        caller's host and an INFO
+        "[CONVERSATION]: Conversation {conversationId} read" event. Returns 404 when the
+        caller's own account no longer exists. A locked caller account, an unverified
+        account, or a caller IP banned for this account is 403 and records the host plus a
+        MEDIUM "[CONVERSATION]: Operation failed due to locked account",
+        "[CONVERSATION]: Operation failed due to unverified account" or
+        "[CONVERSATION]: Operation failed due to banned host" event; inactive accounts can
+        still read. This endpoint requires authentication.
       tags: [Conversations]
       security:
         - bearerAuth: []
+      parameters:
+        - name: order
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [asc, desc]
+            default: asc
+          description: >-
+            Sort order by conversation message creation date. `asc` (default) lists the oldest message first;
+            `desc` lists the newest first. Any value other than `desc` is treated as `asc`.
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+            minimum: 1
+          description: Page number (1-indexed)
+        - name: size
+          in: query
+          schema:
+            type: integer
+            default: 20
+            minimum: 1
+            maximum: 100
+          description: Page size
       responses:
         '429':
           $ref: '#/components/responses/TooManyRequests'
         '200':
-          description: Conversation messages, oldest first
+          description: Paginated conversation messages, oldest first
           content:
             application/json:
               schema:
                 type: object
-                required: [data]
                 properties:
                   data:
                     type: array
+                    nullable: true
+                    description: The page's conversation messages, or `null` when the page is empty
                     items:
                       $ref: '#/components/schemas/ConversationMessage'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
               example:
                 data:
                   - id: f6a7b8c9-d0e1-2345-f012-456789012345
@@ -2719,10 +2757,112 @@ paths:
                     content: Start with Alfama and the castle on day one, Belém on day two, and Sintra on day three.
                     createdAt: 2026-07-20T15:00:03Z
                     updatedAt: null
+                meta:
+                  page: 1
+                  size: 20
+                  total: 2
+        '400':
+          description: >-
+            Invalid pagination parameters (`page` below 1, `size` outside 1 to 100, or a page starting past item
+            2147483647), `page` / `size` is not an integer, or `conversationId` is not a UUID; nothing is recorded
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+              examples:
+                outOfRange:
+                  summary: page or size out of range
+                  value:
+                    status: 400
+                    error: BAD REQUEST
+                    message: Invalid pagination parameters
+                    timestamp: 2026-07-20T15:00:00Z
+                notAnInteger:
+                  summary: page or size is not an integer
+                  value:
+                    status: 400
+                    error: BAD REQUEST
+                    message: 'Invalid parameter: page'
+                    timestamp: 2026-07-20T15:00:00Z
+                invalidId:
+                  summary: conversationId is not a UUID
+                  value:
+                    status: 400
+                    error: BAD REQUEST
+                    message: 'Invalid parameter: conversationId'
+                    timestamp: 2026-07-20T15:00:00Z
         '401':
-          $ref: '#/components/responses/Unauthorized'
+          description: Missing or invalid authentication token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+              example:
+                status: 401
+                error: UNAUTHORIZED
+                message: Authentication required.
+                timestamp: 2026-07-20T15:00:00Z
+        '403':
+          description: The token is bound to a different IP than the request's, the caller's account is locked or unverified, or the caller's IP is banned for this account
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+              examples:
+                ipMismatch:
+                  value:
+                    status: 403
+                    error: FORBIDDEN
+                    message: Cannot access this resource from the current IP address.
+                    timestamp: 2026-07-20T15:00:00Z
+                accountLocked:
+                  value:
+                    status: 403
+                    error: FORBIDDEN
+                    message: This account is locked and cannot read conversations.
+                    timestamp: 2026-07-20T15:00:00Z
+                accountUnverified:
+                  value:
+                    status: 403
+                    error: FORBIDDEN
+                    message: Account has not been verified
+                    timestamp: 2026-07-20T15:00:00Z
+                hostBanned:
+                  value:
+                    status: 403
+                    error: FORBIDDEN
+                    message: Host 203.0.113.7 is banned from accessing this account
+                    timestamp: 2026-07-20T15:00:00Z
         '404':
-          $ref: '#/components/responses/ConversationNotFound'
+          description: The conversation does not exist or belongs to another user, or the caller's own account no longer exists; nothing is recorded
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+              examples:
+                conversationNotFound:
+                  value:
+                    status: 404
+                    error: NOT FOUND
+                    message: Conversation not found
+                    timestamp: 2026-07-20T15:00:00Z
+                userNotFound:
+                  value:
+                    status: 404
+                    error: NOT FOUND
+                    message: User not found
+                    timestamp: 2026-07-20T15:00:00Z
+        '406':
+          description: Accept header excludes application/json; nothing is recorded
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+              example:
+                status: 406
+                error: NOT ACCEPTABLE
+                message: Not acceptable.
+                timestamp: 2026-07-20T15:00:00Z
 
     post:
       operationId: continueConversation
