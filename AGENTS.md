@@ -12,13 +12,15 @@ Relay is a Spring Boot REST API (users, JWT auth, direct messages, AI-agent conv
 - Spring AI 2.1 (`spring-ai-starter-model-openai`, `ChatClient`) against any OpenAI-compatible API: hosted with an API key or local (Ollama, LM Studio, llama.cpp) without one
 - Spring AI MCP server (`spring-ai-starter-mcp-server-webmvc`, MCP Java SDK 2.2): stateless Streamable HTTP at `/mcp`
 - Spring Mail with Thymeleaf HTML templates (`src/main/resources/templates/mail`); server-rendered pages in `templates/auth`
+- Spotless 8.12 with google-java-format 2.0.0 in AOSP style (`.aosp()`: 4-space indent, 100 columns), wired into `check`
 
 ## Commands
 
 ```sh
-./gradlew bootRun     # run locally (needs .env, Postgres, Redis)
-./gradlew test        # tests; needs Docker (Testcontainers)
-./gradlew check       # tests + JaCoCo gate: 85% instruction coverage, fails the build below it
+./gradlew bootRun        # run locally (needs .env, Postgres, Redis)
+./gradlew test           # tests; needs Docker (Testcontainers)
+./gradlew spotlessApply  # format every Java file with google-java-format
+./gradlew check          # formatting + tests + JaCoCo gate: 85% instruction coverage, fails the build below it
 ```
 
 ## Configuration
