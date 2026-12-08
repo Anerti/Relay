@@ -2306,28 +2306,186 @@ paths:
       operationId: listConversations
       summary: List the caller's AI conversations
       description: >-
-        Returns the conversations the caller owns, newest first. This endpoint
-        requires authentication.
+        Returns one page of the conversations the caller owns, sorted by creation date
+        (ties broken by conversation ID), newest first by default, optionally only those
+        whose title contains `search`. Conversations owned by
+        another user are never returned, and a page holds the conversations themselves
+        (id, title and timestamps), not their messages, which
+        GET /conversations/{conversationId} returns. Any role, or none, may list its own
+        conversations. Listing records the caller's host and an INFO
+        "[CONVERSATION]: Conversations read" event. Returns 404 when the caller's own
+        account no longer exists. A locked caller account, an unverified account, or a
+        caller IP banned for this account is 403 and records the host plus a MEDIUM
+        "[CONVERSATION]: Operation failed due to locked account",
+        "[CONVERSATION]: Operation failed due to unverified account" or
+        "[CONVERSATION]: Operation failed due to banned host" event; inactive accounts can
+        still list. This endpoint requires authentication.
       tags: [Conversations]
       security:
         - bearerAuth: []
+      parameters:
+        - name: search
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 100
+            pattern: '^[0-9a-zA-Z.@_\- éèê]*$'
+          description: >-
+            Optional filter by conversation title (partial, case-insensitive match; `_` and `.` match literally).
+            Only letters, digits, dot, @, underscore, hyphen, space, and éèê are accepted. A conversation without a
+            title never matches a search.
+        - name: order
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [asc, desc]
+            default: desc
+          description: >-
+            Sort order by conversation creation date. `desc` (default) lists the newest conversations first; `asc`
+            lists the oldest first. Any value other than `asc` is treated as `desc`.
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+            minimum: 1
+          description: Page number (1-indexed)
+        - name: size
+          in: query
+          schema:
+            type: integer
+            default: 20
+            minimum: 1
+            maximum: 100
+          description: Page size
       responses:
         '429':
           $ref: '#/components/responses/TooManyRequests'
         '200':
-          description: Conversations, newest first
+          description: Paginated conversations, newest first
           content:
             application/json:
               schema:
                 type: object
-                required: [data]
                 properties:
                   data:
                     type: array
+                    nullable: true
+                    description: The page's conversations, or `null` when the page is empty
                     items:
                       $ref: '#/components/schemas/Conversation'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+        '400':
+          description: >-
+            Invalid pagination parameters (`page` below 1, `size` outside 1 to 100, or a page starting past item
+            2147483647), or `page` / `size` is not an integer; nothing is recorded
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+              examples:
+                outOfRange:
+                  summary: page or size out of range
+                  value:
+                    status: 400
+                    error: BAD REQUEST
+                    message: Invalid pagination parameters
+                    timestamp: 2026-07-20T15:00:00Z
+                notAnInteger:
+                  summary: page or size is not an integer
+                  value:
+                    status: 400
+                    error: BAD REQUEST
+                    message: 'Invalid parameter: page'
+                    timestamp: 2026-07-20T15:00:00Z
         '401':
-          $ref: '#/components/responses/Unauthorized'
+          description: Missing or invalid authentication token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+              example:
+                status: 401
+                error: UNAUTHORIZED
+                message: Authentication required.
+                timestamp: 2026-07-20T15:00:00Z
+        '403':
+          description: The token is bound to a different IP than the request's, the caller's account is locked or unverified, or the caller's IP is banned for this account
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+              examples:
+                ipMismatch:
+                  value:
+                    status: 403
+                    error: FORBIDDEN
+                    message: Cannot access this resource from the current IP address.
+                    timestamp: 2026-07-20T15:00:00Z
+                accountLocked:
+                  value:
+                    status: 403
+                    error: FORBIDDEN
+                    message: This account is locked and cannot list conversations.
+                    timestamp: 2026-07-20T15:00:00Z
+                accountUnverified:
+                  value:
+                    status: 403
+                    error: FORBIDDEN
+                    message: Account has not been verified
+                    timestamp: 2026-07-20T15:00:00Z
+                hostBanned:
+                  value:
+                    status: 403
+                    error: FORBIDDEN
+                    message: Host 203.0.113.7 is banned from accessing this account
+                    timestamp: 2026-07-20T15:00:00Z
+        '404':
+          description: The caller's own account no longer exists
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+              example:
+                status: 404
+                error: NOT FOUND
+                message: User not found
+                timestamp: 2026-07-20T15:00:00Z
+        '406':
+          description: Accept header excludes application/json; nothing is recorded
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+              example:
+                status: 406
+                error: NOT ACCEPTABLE
+                message: Not acceptable.
+                timestamp: 2026-07-20T15:00:00Z
+        '422':
+          description: Invalid search parameter, checked before the pagination parameters; nothing is recorded
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+              examples:
+                searchTooLong:
+                  summary: Search exceeds 100 characters
+                  value:
+                    status: 422
+                    error: UNPROCESSABLE CONTENT
+                    message: search must not exceed 100 characters
+                    timestamp: 2026-07-20T15:00:00Z
+                searchInvalidCharacters:
+                  summary: Search contains disallowed characters
+                  value:
+                    status: 422
+                    error: UNPROCESSABLE CONTENT
+                    message: "Search may only contain letters, digits, dot, @, underscore, hyphen, space, and éèê"
+                    timestamp: 2026-07-20T15:00:00Z
 
     post:
       operationId: createConversation
@@ -3504,9 +3662,10 @@ paths:
         Cursor or Hermes. The body is one JSON-RPC 2.0 message (initialize, tools/list,
         tools/call, ping, ...), and the Accept header must list both application/json and
         text/event-stream. The tools are named after the operationIds of the implemented
-        operations, except deleteUser and the Auth and MFA operations: listUsers, getUser,
-        updateUser, listHosts, updateHostStatus, listEventLogs, getEventLog, listMessages,
-        sendMessage and deleteMessage. Each tool runs its operation as the caller, with the
+        operations, except createConversation, deleteUser and the Auth and MFA operations:
+        listUsers, getUser, updateUser, listHosts, updateHostStatus, listEventLogs,
+        getEventLog, listMessages, sendMessage, deleteMessage and listConversations. Each
+        tool runs its operation as the caller, with the
         same validation, access rules and event logs, recorded on the MCP client's host
         and user agent. userId is optional on the account tools and means the caller when
         absent or blank; page defaults to 1, size to 20 and may not exceed 100. A malformed

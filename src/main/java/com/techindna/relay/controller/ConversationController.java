@@ -1,6 +1,8 @@
 package com.techindna.relay.controller;
 
 import com.techindna.relay.dto.ConversationMessageInput;
+import com.techindna.relay.dto.PageResponse;
+import com.techindna.relay.entity.Conversation;
 import com.techindna.relay.entity.ConversationMessage;
 import com.techindna.relay.service.ConversationService;
 import jakarta.servlet.http.HttpServletRequest;
@@ -8,9 +10,11 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.security.core.Authentication;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -20,6 +24,17 @@ import org.springframework.web.bind.annotation.RestController;
 public class ConversationController {
 
     private final ConversationService conversationService;
+
+    @GetMapping(produces = MediaType.APPLICATION_JSON_VALUE)
+    public PageResponse<Conversation> listConversations(
+            @RequestParam(required = false) String search,
+            @RequestParam(defaultValue = "desc") String order,
+            @RequestParam(defaultValue = "1") int page,
+            @RequestParam(defaultValue = "20") int size,
+            Authentication authentication,
+            HttpServletRequest request) {
+        return conversationService.listConversations(search, order, page, size, authentication, request);
+    }
 
     @PostMapping(
             consumes = MediaType.APPLICATION_JSON_VALUE,

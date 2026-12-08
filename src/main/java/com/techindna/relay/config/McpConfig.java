@@ -1,5 +1,6 @@
 package com.techindna.relay.config;
 
+import com.techindna.relay.mcp.ConversationTools;
 import com.techindna.relay.mcp.EventLogTools;
 import com.techindna.relay.mcp.HostTools;
 import com.techindna.relay.mcp.MessageTools;
@@ -14,9 +15,10 @@ public class McpConfig {
 
     @Bean
     ToolCallbackProvider relayToolCallbacks(
-            UserTools userTools, HostTools hostTools, EventLogTools eventLogTools, MessageTools messageTools) {
+            UserTools userTools, HostTools hostTools, EventLogTools eventLogTools, MessageTools messageTools,
+            ConversationTools conversationTools) {
         return MethodToolCallbackProvider.builder()
-                .toolObjects(userTools, hostTools, eventLogTools, messageTools)
+                .toolObjects(userTools, hostTools, eventLogTools, messageTools, conversationTools)
                 .build();
     }
 }
