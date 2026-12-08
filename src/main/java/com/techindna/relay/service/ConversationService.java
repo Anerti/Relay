@@ -1,9 +1,12 @@
 package com.techindna.relay.service;
 
 import com.techindna.relay.dto.ConversationMessageInput;
+import com.techindna.relay.dto.PageResponse;
+import com.techindna.relay.entity.Conversation;
 import com.techindna.relay.entity.ConversationMessage;
 import com.techindna.relay.entity.enums.EventLogSeverity;
 import com.techindna.relay.entity.enums.MessageIssuer;
+import com.techindna.relay.exception.http.ForbiddenException;
 import com.techindna.relay.exception.http.NotFoundException;
 import com.techindna.relay.repository.ConversationMessageRepository;
 import com.techindna.relay.repository.ConversationRepository;
@@ -16,53 +19,87 @@ import com.techindna.relay.service.ai.AiService;
 import com.techindna.relay.service.ai.Turn;
 import com.techindna.relay.service.enums.Issuer;
 import com.techindna.relay.service.event.HostEventService;
+import com.techindna.relay.service.mapper.ConversationMapper;
 import com.techindna.relay.service.mapper.ConversationMessageMapper;
 import com.techindna.relay.validator.ConversationValidator;
+import com.techindna.relay.validator.DataValidator;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 
 @Service
 @RequiredArgsConstructor
 public class ConversationService {
 
+    private static final String USER_NOT_FOUND = "User not found";
+
     private final ConversationRepository conversationRepository;
     private final ConversationMessageRepository conversationMessageRepository;
     private final UserRepository userRepository;
     private final ConversationValidator conversationValidator;
+    private final DataValidator dataValidator;
+    private final ConversationMapper conversationMapper;
     private final ConversationMessageMapper conversationMessageMapper;
     private final AiService aiService;
     private final HostEventService hostEventService;
     private final TransactionTemplate transactionTemplate;
+
+    @Transactional(noRollbackFor = ForbiddenException.class)
+    public PageResponse<Conversation> listConversations(String search, String order, int page, int size,
+            Authentication authentication, HttpServletRequest request) {
+        dataValidator.validateSearchString(search);
+        dataValidator.validatePagination(page, size);
+
+        JUser caller = userRepository.findById(UUID.fromString(authentication.getName()))
+                .orElseThrow(() -> new NotFoundException(USER_NOT_FOUND));
+
+        JHost host = hostEventService.recordHost(caller, request);
+        assertAllowed(caller, host, "This account is locked and cannot list conversations.", request);
+
+        PageResponse<Conversation> conversations = conversationMapper.toPageResponse(
+                conversationRepository.findByUserIdAndSearch(
+                        caller.getId(),
+                        (search == null || search.isBlank()) ? null : search.toLowerCase(Locale.ROOT),
+                        PageRequest.of(
+                                page - 1,
+                                size,
+                                Sort.by(
+                                        "asc".equalsIgnoreCase(order) ?
+                                                Sort.Direction.ASC :
+                                                Sort.Direction.DESC,
+                                        "createdAt", "id"))),
+                page,
+                size);
+
+        hostEventService.logEvent(
+                host, EventLogSeverity.INFO, "[CONVERSATION]: Conversations read", request);
+
+        return conversations;
+    }
 
     public ConversationMessage createConversation(
             ConversationMessageInput input, Authentication authentication, HttpServletRequest request) {
         conversationValidator.validatePrompt(input);
 
         JUser caller = userRepository.findById(UUID.fromString(authentication.getName()))
-                .orElseThrow(() -> new NotFoundException("User not found"));
+                .orElseThrow(() -> new NotFoundException(USER_NOT_FOUND));
 
         JHost host = hostEventService.recordHost(caller, request);
-        hostEventService.rejectLockedAccount(caller, host, EventLogSeverity.MEDIUM,
-                "[CONVERSATION]: Operation failed due to locked account",
-                "This account is locked and cannot start conversations.",
-                request);
-        hostEventService.rejectUnverifiedAccount(caller, host, EventLogSeverity.MEDIUM,
-                "[CONVERSATION]: Operation failed due to unverified account",
-                "Account has not been verified",
-                request);
-        hostEventService.rejectBannedHost(host, EventLogSeverity.MEDIUM,
-                "[CONVERSATION]: Operation failed due to banned host", request);
+        assertAllowed(caller, host, "This account is locked and cannot start conversations.", request);
 
         String title = aiService.generateTitle(input.content());
         String reply = aiService.generateReply(List.of(new Turn(Issuer.USER, input.content())));
 
         return transactionTemplate.execute(
-                status -> save(caller, host, title, input.content(), reply, request));
+                _ -> save(caller, host, title, input.content(), reply, request));
     }
 
     private ConversationMessage save(JUser caller, JHost host, String title, String prompt, String reply,
@@ -87,5 +124,18 @@ public class ConversationService {
                 "[CONVERSATION]: Conversation " + conversation.getId() + " started", request);
 
         return conversationMessageMapper.toDomain(answer);
+    }
+
+    private void assertAllowed(JUser caller, JHost host, String lockedMessage, HttpServletRequest request) {
+        hostEventService.rejectLockedAccount(caller, host, EventLogSeverity.MEDIUM,
+                "[CONVERSATION]: Operation failed due to locked account",
+                lockedMessage,
+                request);
+        hostEventService.rejectUnverifiedAccount(caller, host, EventLogSeverity.MEDIUM,
+                "[CONVERSATION]: Operation failed due to unverified account",
+                "Account has not been verified",
+                request);
+        hostEventService.rejectBannedHost(host, EventLogSeverity.MEDIUM,
+                "[CONVERSATION]: Operation failed due to banned host", request);
     }
 }

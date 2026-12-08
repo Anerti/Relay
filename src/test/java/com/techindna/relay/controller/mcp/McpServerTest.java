@@ -14,10 +14,12 @@ import com.techindna.relay.entity.enums.EventLogSeverity;
 import com.techindna.relay.entity.enums.HostStatus;
 import com.techindna.relay.entity.enums.UserRole;
 import com.techindna.relay.entity.enums.UserStatus;
+import com.techindna.relay.repository.ConversationRepository;
 import com.techindna.relay.repository.EventLogRepository;
 import com.techindna.relay.repository.HostRepository;
 import com.techindna.relay.repository.MessageRepository;
 import com.techindna.relay.repository.UserRepository;
+import com.techindna.relay.repository.model.JConversation;
 import com.techindna.relay.repository.model.JEventLog;
 import com.techindna.relay.repository.model.JHost;
 import com.techindna.relay.repository.model.JUser;
@@ -65,6 +67,9 @@ class McpServerTest extends TestcontainersConfig {
     private MessageRepository messageRepository;
 
     @Autowired
+    private ConversationRepository conversationRepository;
+
+    @Autowired
     private JwtTokenProvider jwtTokenProvider;
 
     @MockitoSpyBean
@@ -75,6 +80,7 @@ class McpServerTest extends TestcontainersConfig {
         eventLogRepository.deleteAll();
         hostRepository.deleteAll();
         messageRepository.deleteAll();
+        conversationRepository.deleteAll();
         userRepository.deleteAll();
     }
 
@@ -146,7 +152,8 @@ class McpServerTest extends TestcontainersConfig {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.result.tools[*].name", containsInAnyOrder(
                         "listUsers", "getUser", "updateUser", "listHosts", "updateHostStatus",
-                        "listEventLogs", "getEventLog", "listMessages", "sendMessage", "deleteMessage")));
+                        "listEventLogs", "getEventLog", "listMessages", "sendMessage", "deleteMessage",
+                        "listConversations")));
     }
 
     @Test
@@ -375,6 +382,38 @@ class McpServerTest extends TestcontainersConfig {
                 .when(userService).getUser(any(), any());
 
         assertToolError("getUser", Map.of(), caller, "Something went wrong, please try again later");
+    }
+
+    @Test
+    void listConversationsReturnsOwnConversations() throws Exception {
+        JUser caller = createUser("jdoe", UserRole.GUEST);
+        conversationRepository.saveAndFlush(JConversation.builder()
+                .user(caller)
+                .title("Three days in Lisbon")
+                .build());
+
+        JsonNode page = callTool("listConversations", Map.of(), caller);
+
+        assertThat(page.at("/data/0/title").asString()).isEqualTo("Three days in Lisbon");
+        assertThat(page.at("/meta/total").asLong()).isOne();
+    }
+
+    @Test
+    void listConversationsFindsByTitle() throws Exception {
+        JUser caller = createUser("jdoe", UserRole.GUEST);
+        conversationRepository.saveAndFlush(JConversation.builder()
+                .user(caller)
+                .title("Three days in Lisbon")
+                .build());
+        conversationRepository.saveAndFlush(JConversation.builder()
+                .user(caller)
+                .title("Gradle build fails")
+                .build());
+
+        JsonNode page = callTool("listConversations", Map.of("search", "LISBON"), caller);
+
+        assertThat(page.at("/data/0/title").asString()).isEqualTo("Three days in Lisbon");
+        assertThat(page.at("/meta/total").asLong()).isOne();
     }
 
     private JsonNode callTool(String tool, Map<String, Object> arguments, JUser caller) throws Exception {
