@@ -2301,17 +2301,26 @@ paths:
                 timestamp: 2026-07-20T15:00:00Z
 
   # ──────────────── Conversations (AI agent) ────────────────
-  /conversations:
+  /users/{userId}/conversations:
+    parameters:
+      - name: userId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
     get:
       operationId: listConversations
       summary: List the caller's AI conversations
       description: >-
         Returns one page of the conversations the caller owns, sorted by creation date
         (ties broken by conversation ID), newest first by default, optionally only those
-        whose title contains `search`. Conversations owned by
-        another user are never returned, and a page holds the conversations themselves
-        (id, title and timestamps), not their messages, which
-        GET /conversations/{conversationId} returns. Any role, or none, may list its own
+        whose title contains `search`. Only the account owner may list its conversations,
+        whatever their role: a userId other than the token's subject is 403 before any
+        lookup, and conversations owned by another user are never returned. A page holds
+        the conversations themselves (id, title and timestamps), not their messages, which
+        GET /users/{userId}/conversations/{conversationId} returns. Any role, or none, may
+        list its own
         conversations. Listing records the caller's host and an INFO
         "[CONVERSATION]: Conversations read" event. Returns 404 when the caller's own
         account no longer exists. A locked caller account, an unverified account, or a
@@ -2381,7 +2390,7 @@ paths:
         '400':
           description: >-
             Invalid pagination parameters (`page` below 1, `size` outside 1 to 100, or a page starting past item
-            2147483647), or `page` / `size` is not an integer; nothing is recorded
+            2147483647), `page` / `size` is not an integer, or `userId` is not a UUID; nothing is recorded
           content:
             application/json:
               schema:
@@ -2401,6 +2410,13 @@ paths:
                     error: BAD REQUEST
                     message: 'Invalid parameter: page'
                     timestamp: 2026-07-20T15:00:00Z
+                invalidId:
+                  summary: userId is not a UUID
+                  value:
+                    status: 400
+                    error: BAD REQUEST
+                    message: 'Invalid parameter: userId'
+                    timestamp: 2026-07-20T15:00:00Z
         '401':
           description: Missing or invalid authentication token
           content:
@@ -2413,12 +2429,18 @@ paths:
                 message: Authentication required.
                 timestamp: 2026-07-20T15:00:00Z
         '403':
-          description: The token is bound to a different IP than the request's, the caller's account is locked or unverified, or the caller's IP is banned for this account
+          description: The userId is not the caller's own, the token is bound to a different IP than the request's, the caller's account is locked or unverified, or the caller's IP is banned for this account
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorBody'
               examples:
+                otherAccount:
+                  value:
+                    status: 403
+                    error: FORBIDDEN
+                    message: Cannot access this resource.
+                    timestamp: 2026-07-20T15:00:00Z
                 ipMismatch:
                   value:
                     status: 403
@@ -2487,6 +2509,7 @@ paths:
                     message: "Search may only contain letters, digits, dot, @, underscore, hyphen, space, and éèê"
                     timestamp: 2026-07-20T15:00:00Z
 
+  /conversations:
     post:
       operationId: createConversation
       summary: Start an AI conversation
@@ -2671,8 +2694,14 @@ paths:
                 message: Failed to generate a reply, please try again later
                 timestamp: 2026-07-20T15:00:00Z
 
-  /conversations/{conversationId}:
+  /users/{userId}/conversations/{conversationId}:
     parameters:
+      - name: userId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
       - name: conversationId
         in: path
         required: true
@@ -2685,7 +2714,9 @@ paths:
       description: >-
         Returns one page of the non-deleted conversation messages (human prompts and AI
         replies) of a conversation the caller owns, sorted by creation date (ties broken
-        by conversation message ID), oldest first by default. Conversations owned by
+        by conversation message ID), oldest first by default. Only the account owner may
+        read its conversations, whatever their role: a userId other than the token's
+        subject is 403 before any lookup. Conversations owned by
         another user are never readable: they are 404, like a conversation that does not
         exist. Any role, or none, may read its own conversation. Reading records the
         caller's host and an INFO
@@ -2764,7 +2795,7 @@ paths:
         '400':
           description: >-
             Invalid pagination parameters (`page` below 1, `size` outside 1 to 100, or a page starting past item
-            2147483647), `page` / `size` is not an integer, or `conversationId` is not a UUID; nothing is recorded
+            2147483647), `page` / `size` is not an integer, or `userId` / `conversationId` is not a UUID; nothing is recorded
           content:
             application/json:
               schema:
@@ -2783,6 +2814,13 @@ paths:
                     status: 400
                     error: BAD REQUEST
                     message: 'Invalid parameter: page'
+                    timestamp: 2026-07-20T15:00:00Z
+                invalidUserId:
+                  summary: userId is not a UUID
+                  value:
+                    status: 400
+                    error: BAD REQUEST
+                    message: 'Invalid parameter: userId'
                     timestamp: 2026-07-20T15:00:00Z
                 invalidId:
                   summary: conversationId is not a UUID
@@ -2803,12 +2841,18 @@ paths:
                 message: Authentication required.
                 timestamp: 2026-07-20T15:00:00Z
         '403':
-          description: The token is bound to a different IP than the request's, the caller's account is locked or unverified, or the caller's IP is banned for this account
+          description: The userId is not the caller's own, the token is bound to a different IP than the request's, the caller's account is locked or unverified, or the caller's IP is banned for this account
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorBody'
               examples:
+                otherAccount:
+                  value:
+                    status: 403
+                    error: FORBIDDEN
+                    message: Cannot access this resource.
+                    timestamp: 2026-07-20T15:00:00Z
                 ipMismatch:
                   value:
                     status: 403
@@ -2864,6 +2908,14 @@ paths:
                 message: Not acceptable.
                 timestamp: 2026-07-20T15:00:00Z
 
+  /conversations/{conversationId}:
+    parameters:
+      - name: conversationId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
     post:
       operationId: continueConversation
       summary: Continue an AI conversation
