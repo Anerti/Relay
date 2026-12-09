@@ -109,7 +109,7 @@ class AuthChangeEmailTest extends TestcontainersConfig {
                 .contains(
                         "Confirm your new email address",
                         "switch your account to this address",
-                        "http://localhost:8080/auth/verify/" + token,
+                        "http://localhost:5173/verify/change-email/" + token,
                         CLIENT_IP,
                         "Lisbon",
                         USER_AGENT);

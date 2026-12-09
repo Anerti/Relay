@@ -30,7 +30,7 @@ paths:
     post:
       operationId: register
       summary: Register a new user account (pending verification)
-      description: Validates the registration data, saves the user with verified=false, records the client's host (IP address) on the account with an info event log, generates a UUID verification token stored in Redis, and sends a verification link by email. Opening the link displays a confirmation page; the user must submit its form to POST /auth/mfa/confirm/register/{token} before logging in. The token expires after 15 minutes.
+      description: Validates the registration data, saves the user with verified=false, records the client's host (IP address) on the account with an info event log, generates a UUID verification token stored in Redis, and sends a verification link by email. The link opens the web client at app.frontend-url + /verify/register/{token}, whose Confirm button calls POST /auth/mfa/confirm/register/{token}; the user must confirm before logging in. The token expires after 15 minutes.
       tags: [Auth]
       requestBody:
         required: true
@@ -156,9 +156,9 @@ paths:
       description: >-
         Validates credentials (username or email + password), records the client's host and
         rejects banned hosts, generates a UUID verification token stored in Redis, and sends a
-        verification link by email. The token expires after 15 minutes. Opening the link
-        displays a confirmation page; submit its form to complete login with
-        POST /auth/mfa/confirm/login/{token}.
+        verification link by email. The token expires after 15 minutes. The link opens the
+        web client at app.frontend-url + /verify/login/{token}, whose Confirm button completes
+        login with POST /auth/mfa/confirm/login/{token}.
       tags: [Auth]
       requestBody:
         required: true
@@ -271,8 +271,9 @@ paths:
         Generates a new UUID verification token and sends a verification email
         for the given flow. The token expires after 15 minutes and replaces any
         previously issued token for the same account and flow, so older links
-        stop working. Complete the flow by opening the link and submitting the
-        confirmation form to the endpoint for that flow:
+        stop working. The link opens the web client at app.frontend-url +
+        /verify/{flow}/{token}, with {flow} one of register, login, unlock-account and
+        change-email, whose Confirm button calls the endpoint for that flow:
         POST /auth/mfa/confirm/register/{token},
         POST /auth/mfa/confirm/login/{token},
         POST /auth/mfa/confirm/unlock/{token}, or
@@ -587,10 +588,11 @@ paths:
         event, stores a UUID verification token in Redis bound to the new address (15 minutes;
         any earlier change-email link of the account stops working) and emails the link to the
         new address with the client IP, its GeoIP details and the user agent. The send is
-        synchronous, so a mail failure returns 500 and leaves no token. Opening the link displays
-        a confirmation page; submit its form to POST /auth/mfa/confirm/change-email/{token} to
-        complete the change. The old email remains in use until then. Any role, or none, may
-        change its own email. This endpoint requires authentication.
+        synchronous, so a mail failure returns 500 and leaves no token. The link opens the web
+        client at app.frontend-url + /verify/change-email/{token}, whose Confirm button calls
+        POST /auth/mfa/confirm/change-email/{token} to complete the change. The old email
+        remains in use until then. Any role, or none, may change its own email. This endpoint
+        requires authentication.
       tags: [Auth]
       security:
         - bearerAuth: []
@@ -778,9 +780,10 @@ paths:
       summary: Request to unlock a locked user account
       description: >-
         Public recovery endpoint. Submit the email of a LOCKED account to receive an
-        unlock link by email; open the link and submit its confirmation form to
-        POST /auth/mfa/confirm/unlock/{token} to complete the unlock. Returns
-        403 if the account is not found or not locked, and 422 if the email is invalid.
+        unlock link by email; the link opens the web client at app.frontend-url +
+        /verify/unlock-account/{token}, whose Confirm button calls
+        POST /auth/mfa/confirm/unlock/{token} to complete the unlock. Returns 403 if the
+        account is not found or not locked, and 422 if the email is invalid.
       tags: [Auth]
       requestBody:
         required: true
@@ -870,7 +873,10 @@ paths:
       operationId: showVerificationConfirmation
       summary: Display the verification confirmation page
       description: >-
-        Displays a confirmation page without consuming the token or changing account state.
+        Displays a server-rendered confirmation page without consuming the token or changing
+        account state. Emailed links open the web client instead (app.frontend-url +
+        /verify/{flow}/{token}); this page stays as the fallback for links emailed before
+        that change (they expire after 15 minutes) and for clients without the web client.
         The user must submit the form to the confirmation endpoint for the flow:
         POST /auth/mfa/confirm/register/{token}, POST /auth/mfa/confirm/login/{token},
         POST /auth/mfa/confirm/unlock/{token} or POST /auth/mfa/confirm/change-email/{token}.

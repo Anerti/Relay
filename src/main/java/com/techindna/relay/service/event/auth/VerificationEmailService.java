@@ -24,8 +24,8 @@ public class VerificationEmailService {
     private final EmailService emailService;
     private final ClientDetailsService clientDetailsService;
 
-    @Value("${app.base-url}")
-    private String baseUrl;
+    @Value("${app.frontend-url}")
+    private String frontendUrl;
 
     public void sendRegistrationVerification(JUser user, HttpServletRequest request) {
         sendVerification(
@@ -94,6 +94,7 @@ public class VerificationEmailService {
             String subject,
             HttpServletRequest request) {
         ClientDetails client = clientDetailsService.clientDetails(request);
+        String link = frontendUrl.replaceAll("/+$", "") + "/verify/" + linkSegment(flow) + "/";
         String token =
                 flow == VerificationFlow.CHANGE_EMAIL
                         ? verificationTokenService.createForEmailChange(user.getId(), recipient)
@@ -105,7 +106,7 @@ public class VerificationEmailService {
                         user.getUsername(),
                         recipient,
                         DateTimeFormatter.ISO_INSTANT.format(time.truncatedTo(ChronoUnit.SECONDS)),
-                        baseUrl.replaceAll("/+$", "") + "/auth/verify/" + token,
+                        link + token,
                         client);
 
         try {
@@ -118,5 +119,16 @@ public class VerificationEmailService {
             }
             throw e;
         }
+    }
+
+    private static String linkSegment(VerificationFlow flow) {
+        return switch (flow) {
+            case REGISTER -> "register";
+            case LOGIN -> "login";
+            case UNLOCK_ACCOUNT -> "unlock-account";
+            case CHANGE_EMAIL -> "change-email";
+            case CHANGE_PASSWORD ->
+                    throw new IllegalStateException("Unsupported verification flow: " + flow);
+        };
     }
 }
