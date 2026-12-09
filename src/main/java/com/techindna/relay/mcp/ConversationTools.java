@@ -76,4 +76,20 @@ public class ConversationTools {
                                 caller(),
                                 request()));
     }
+
+    @Tool(
+            description =
+                    "Permanently delete one of the caller's own AI conversations with all its"
+                            + " messages.")
+    public String deleteConversation(
+            @ToolParam(description = "Id of the caller's conversation, from listConversations")
+                    String conversationId) {
+        return call(() -> {
+            conversationService
+                    .getObject()
+                    .deleteConversation(
+                            uuidOf("conversationId", conversationId), caller(), request());
+            return "Conversation deleted";
+        });
+    }
 }

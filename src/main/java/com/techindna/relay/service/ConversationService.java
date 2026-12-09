@@ -148,6 +148,29 @@ public class ConversationService {
         return messages;
     }
 
+    @Transactional(noRollbackFor = ForbiddenException.class)
+    public void deleteConversation(
+            UUID conversationId, Authentication authentication, HttpServletRequest request) {
+        JUser caller =
+                userRepository
+                        .findById(UUID.fromString(authentication.getName()))
+                        .orElseThrow(() -> new NotFoundException(USER_NOT_FOUND));
+
+        JHost host = hostEventService.recordHost(caller, request);
+        assertAllowed(
+                caller, host, "This account is locked and cannot delete conversations.", request);
+
+        if (conversationRepository.deleteByIdAndUserId(conversationId, caller.getId()) == 0) {
+            throw new NotFoundException(CONVERSATION_NOT_FOUND);
+        }
+
+        hostEventService.logEvent(
+                host,
+                EventLogSeverity.INFO,
+                "[CONVERSATION]: Conversation " + conversationId + " deleted",
+                request);
+    }
+
     public ConversationMessage createConversation(
             ConversationMessageInput input,
             Authentication authentication,

@@ -11,6 +11,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.security.core.Authentication;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -65,5 +66,14 @@ public class ConversationController {
             Authentication authentication,
             HttpServletRequest request) {
         return conversationService.createConversation(input, authentication, request);
+    }
+
+    @DeleteMapping("/conversations/{conversationId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deleteConversation(
+            @PathVariable UUID conversationId,
+            Authentication authentication,
+            HttpServletRequest request) {
+        conversationService.deleteConversation(conversationId, authentication, request);
     }
 }

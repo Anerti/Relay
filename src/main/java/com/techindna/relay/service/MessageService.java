@@ -35,6 +35,7 @@ public class MessageService {
 
     private static final String SQL_STATE_FK_VIOLATION = "23503";
     private static final String USER_NOT_FOUND = "User not found";
+    private static final String MESSAGE_NOT_FOUND = "Message not found";
 
     private final MessageRepository messageRepository;
     private final UserRepository userRepository;
@@ -149,16 +150,16 @@ public class MessageService {
                         .findById(UUID.fromString(authentication.getName()))
                         .orElseThrow(() -> new NotFoundException(USER_NOT_FOUND));
 
-        JMessage message =
-                messageRepository
-                        .findByIdAndSenderIdAndDeletedAtIsNull(messageId, caller.getId())
-                        .orElseThrow(() -> new NotFoundException("Message not found"));
+        messageRepository
+                .findByIdAndSenderIdAndDeletedAtIsNull(messageId, caller.getId())
+                .orElseThrow(() -> new NotFoundException(MESSAGE_NOT_FOUND));
 
         JHost host = hostEventService.recordHost(caller, request);
         assertAllowed(caller, host, "Delete", request);
 
-        message.setDeletedAt(Instant.now());
-        messageRepository.saveAndFlush(message);
+        if (messageRepository.softDelete(messageId, caller.getId(), Instant.now()) == 0) {
+            throw new NotFoundException(MESSAGE_NOT_FOUND);
+        }
 
         hostEventService.logEvent(
                 host,

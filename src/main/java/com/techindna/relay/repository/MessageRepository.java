@@ -1,11 +1,13 @@
 package com.techindna.relay.repository;
 
 import com.techindna.relay.repository.model.JMessage;
+import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -22,4 +24,15 @@ public interface MessageRepository extends JpaRepository<JMessage, UUID> {
             @Param("callerId") UUID callerId, @Param("userId") UUID userId, Pageable pageable);
 
     Optional<JMessage> findByIdAndSenderIdAndDeletedAtIsNull(UUID id, UUID senderId);
+
+    @Modifying
+    @Query(
+            """
+            UPDATE JMessage m SET m.deletedAt = :deletedAt
+            WHERE m.id = :id AND m.senderId = :senderId AND m.deletedAt IS NULL
+            """)
+    int softDelete(
+            @Param("id") UUID id,
+            @Param("senderId") UUID senderId,
+            @Param("deletedAt") Instant deletedAt);
 }
