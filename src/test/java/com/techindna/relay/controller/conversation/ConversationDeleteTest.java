@@ -25,6 +25,7 @@ import com.techindna.relay.repository.model.JHost;
 import com.techindna.relay.repository.model.JUser;
 import com.techindna.relay.security.jwt.JwtTokenProvider;
 import java.net.InetAddress;
+import java.time.Instant;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -74,6 +75,10 @@ class ConversationDeleteTest extends TestcontainersConfig {
         JConversation conversation = createConversation(caller);
         createMessage(conversation, MessageIssuer.HUMAN, "Suggest a three-day itinerary.");
         createMessage(conversation, MessageIssuer.AGENT, "Start with Alfama.");
+        JConversationMessage deletedMessage =
+                createMessage(conversation, MessageIssuer.HUMAN, "Deleted earlier.");
+        deletedMessage.setDeletedAt(Instant.now());
+        conversationMessageRepository.saveAndFlush(deletedMessage);
 
         deleteConversation(conversation.getId().toString(), tokenFor(caller))
                 .andExpect(status().isNoContent())
@@ -252,6 +257,21 @@ class ConversationDeleteTest extends TestcontainersConfig {
                                 .value("This account is locked and cannot delete conversations."));
 
         assertConversationKept(conversation);
+        assertBlockedDeleteLogged(caller, "[CONVERSATION]: Operation failed due to locked account");
+    }
+
+    @Test
+    void lockedCallerIsForbiddenForAnUnknownConversation() throws Exception {
+        JUser caller = createUser("jdoe", UserRole.GUEST, true);
+        caller.setStatus(UserStatus.LOCKED);
+        userRepository.saveAndFlush(caller);
+
+        deleteConversation(UUID.randomUUID().toString(), tokenFor(caller))
+                .andExpect(status().isForbidden())
+                .andExpect(
+                        jsonPath("$.message")
+                                .value("This account is locked and cannot delete conversations."));
+
         assertBlockedDeleteLogged(caller, "[CONVERSATION]: Operation failed due to locked account");
     }
 

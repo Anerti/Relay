@@ -2126,7 +2126,7 @@ paths:
               example:
                 status: 401
                 error: UNAUTHORIZED
-                message: Missing or invalid authentication token
+                message: Authentication required.
                 timestamp: 2026-07-20T15:00:00Z
         '404':
           description: Message not found, not sent by the caller, or deleted
@@ -2311,7 +2311,7 @@ paths:
               example:
                 status: 401
                 error: UNAUTHORIZED
-                message: Missing or invalid authentication token
+                message: Authentication required.
                 timestamp: 2026-07-20T15:00:00Z
         '404':
           description: Message not found, not received by the caller, deleted, or its sender no longer exists
@@ -3118,10 +3118,10 @@ paths:
         an unverified account, or a caller IP banned for this account is 403 and records the
         host plus a MEDIUM "[CONVERSATION]: Operation failed due to locked account",
         "[CONVERSATION]: Operation failed due to unverified account" or
-        "[CONVERSATION]: Operation failed due to banned host" event, and the conversation is
-        kept; inactive accounts can still delete. 404s record nothing. The AI agent and MCP
-        clients can call it as the deleteConversation tool. This endpoint requires
-        authentication.
+        "[CONVERSATION]: Operation failed due to banned host" event whatever the
+        conversationId, and the conversation is kept; inactive accounts can still delete.
+        404s record nothing. The AI agent and MCP clients can call it as the
+        deleteConversation tool. This endpoint requires authentication.
       tags: [Conversations]
       security:
         - bearerAuth: []
@@ -4101,7 +4101,7 @@ components:
           example:
             status: 401
             error: UNAUTHORIZED
-            message: Missing or invalid authentication token
+            message: Authentication required.
             timestamp: 2026-07-20T15:00:00Z
 
     BadRequest:
