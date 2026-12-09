@@ -899,10 +899,10 @@ paths:
                 type: string
                 example: no-store
             Referrer-Policy:
-              description: Keeps the token out of the Referer header
+              description: Keeps the token out of the Referer header sent to other origins, while the confirmation form still sends its real Origin
               schema:
                 type: string
-                example: no-referrer
+                example: same-origin
           content:
             text/html:
               schema:
