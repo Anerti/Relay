@@ -99,7 +99,7 @@ public class AuthController {
     public ModelAndView showVerificationConfirmation(
             @PathVariable String token, HttpServletResponse response) {
         response.setHeader(HttpHeaders.CACHE_CONTROL, "no-store");
-        response.setHeader("Referrer-Policy", "no-referrer");
+        response.setHeader("Referrer-Policy", "same-origin");
 
         return new ModelAndView(
                 "auth/auth-redirection",

@@ -69,7 +69,7 @@ class AuthVerificationPageTest extends TestcontainersConfig {
                 .andExpect(status().isOk())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.TEXT_HTML))
                 .andExpect(header().string(HttpHeaders.CACHE_CONTROL, "no-store"))
-                .andExpect(header().string("Referrer-Policy", "no-referrer"))
+                .andExpect(header().string("Referrer-Policy", "same-origin"))
                 .andExpect(
                         content()
                                 .string(
@@ -219,6 +219,18 @@ class AuthVerificationPageTest extends TestcontainersConfig {
     void onlyGetIsPublic() throws Exception {
         mockMvc.perform(post("/auth/verify/{token}", UUID.randomUUID()))
                 .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void pageFontsArePublic() throws Exception {
+        for (String font :
+                new String[] {
+                    "greek-freak.ttf",
+                    "gentium-book-plus-latin-400-normal.woff2",
+                    "gentium-book-plus-latin-700-italic.woff2"
+                }) {
+            mockMvc.perform(get("/fonts/{font}", font)).andExpect(status().isOk());
+        }
     }
 
     @Test

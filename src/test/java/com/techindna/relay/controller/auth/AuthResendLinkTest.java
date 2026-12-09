@@ -110,7 +110,7 @@ class AuthResendLinkTest extends TestcontainersConfig {
                 .contains(
                         "jdoe@example.com",
                         "Verify your account",
-                        "http://localhost:8080/auth/verify/" + token,
+                        "http://localhost:5173/verify/register/" + token,
                         CLIENT_IP,
                         "Lisbon",
                         USER_AGENT);
@@ -163,7 +163,7 @@ class AuthResendLinkTest extends TestcontainersConfig {
                 .contains(
                         "jdoe@example.com",
                         "Sign in to your account",
-                        "http://localhost:8080/auth/verify/" + token);
+                        "http://localhost:5173/verify/login/" + token);
 
         assertEvent(EventLogSeverity.INFO, "[RESEND]: Verification link requested");
     }
@@ -216,7 +216,7 @@ class AuthResendLinkTest extends TestcontainersConfig {
                 .contains(
                         "jdoe@example.com",
                         "Unlock your account",
-                        "http://localhost:8080/auth/verify/" + token);
+                        "http://localhost:5173/verify/unlock-account/" + token);
 
         assertThat(hostRepository.count()).isOne();
         assertSingleEvent(EventLogSeverity.INFO, "[RESEND]: Verification link requested");
@@ -260,7 +260,7 @@ class AuthResendLinkTest extends TestcontainersConfig {
                 .contains(
                         "\"Address\":\"jdoe.new@example.com\"",
                         "Confirm your new email address",
-                        "http://localhost:8080/auth/verify/" + token);
+                        "http://localhost:5173/verify/change-email/" + token);
         assertSingleEvent(EventLogSeverity.INFO, "[RESEND]: Verification link requested");
     }
 

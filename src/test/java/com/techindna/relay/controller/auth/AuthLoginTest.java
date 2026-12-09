@@ -96,7 +96,7 @@ class AuthLoginTest extends TestcontainersConfig {
                 .contains(
                         "jdoe@example.com",
                         "Sign in to your account",
-                        "http://localhost:8080/auth/verify/" + token,
+                        "http://localhost:5173/verify/login/" + token,
                         "203.0.113.42",
                         "Lisbon",
                         "Europe/Lisbon",

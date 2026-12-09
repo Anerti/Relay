@@ -99,7 +99,7 @@ class AuthUnlockAccountTest extends TestcontainersConfig {
                         "Unlock your account",
                         "This link expires in",
                         "15 minutes",
-                        "http://localhost:8080/auth/verify/" + token,
+                        "http://localhost:5173/verify/unlock-account/" + token,
                         CLIENT_IP,
                         "Europe",
                         "Portugal",
