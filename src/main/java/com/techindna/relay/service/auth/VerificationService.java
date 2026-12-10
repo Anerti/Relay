@@ -16,6 +16,7 @@ import com.techindna.relay.service.enums.VerificationFlow;
 import com.techindna.relay.service.event.HostEventService;
 import com.techindna.relay.service.event.auth.EmailChangeNotificationService;
 import com.techindna.relay.service.mapper.UserMapper;
+import com.techindna.relay.service.redis.LoginAttemptService;
 import com.techindna.relay.service.redis.VerificationTokenService;
 import jakarta.servlet.http.HttpServletRequest;
 import java.sql.SQLException;
@@ -42,6 +43,7 @@ public class VerificationService {
     private static final String SQL_STATE_VIOLATION = "23505";
 
     private final VerificationTokenService verificationTokenService;
+    private final LoginAttemptService loginAttemptService;
     private final UserRepository userRepository;
     private final UserMapper userMapper;
     private final HostEventService hostEventService;
@@ -160,6 +162,7 @@ public class VerificationService {
 
         user.setStatus(UserStatus.ACTIVE);
         userRepository.saveAndFlush(user);
+        loginAttemptService.clear(user.getId());
         hostEventService.logEvent(
                 host, EventLogSeverity.INFO, "[UNLOCK]: Account unlocked", request);
 

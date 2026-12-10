@@ -88,6 +88,19 @@ class AuthConfirmUnlockTest extends TestcontainersConfig {
     }
 
     @Test
+    void unlockResetsFailedLoginAttempts() throws Exception {
+        JUser user = createUser(UserStatus.LOCKED);
+        redis.opsForValue().set("auth:login:attempts:" + user.getId(), "5");
+        String token =
+                verificationTokenService.createForUser(
+                        user.getId(), VerificationFlow.UNLOCK_ACCOUNT);
+
+        confirm(token).andExpect(status().isOk());
+
+        assertThat(redis.hasKey("auth:login:attempts:" + user.getId())).isFalse();
+    }
+
+    @Test
     void replayedTokenIsUnauthorized() throws Exception {
         JUser user = createUser(UserStatus.LOCKED);
         String token =

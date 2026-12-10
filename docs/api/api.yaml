@@ -158,7 +158,13 @@ paths:
         rejects banned hosts, generates a UUID verification token stored in Redis, and sends a
         verification link by email. The token expires after 15 minutes. The link opens the
         web client at app.frontend-url + /verify/login/{token}, whose Confirm button completes
-        login with POST /auth/mfa/confirm/login/{token}.
+        login with POST /auth/mfa/confirm/login/{token}. A locked account and a banned host
+        are rejected before the password is checked. Attempts are counted per account before
+        the password is checked, and the 401 says how many are left; the fifth consecutive
+        wrong one locks the account (403 accountLocked), bans the host it came from for that
+        account, emails the account owner that it was locked, and keeps it locked until it is
+        unlocked through POST /auth/unlock from another host. A correct password resets the
+        count.
       tags: [Auth]
       requestBody:
         required: true
@@ -227,12 +233,19 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorBody'
               examples:
-                wrongPassword:
-                  summary: Unknown user or wrong password
+                unknownUser:
+                  summary: Unknown username or email (always 5 attempts left)
                   value:
                     status: 401
                     error: UNAUTHORIZED
-                    message: Invalid username/email or password.
+                    message: Invalid credentials. 5 attempt(s) left
+                    timestamp: 2026-07-20T15:00:00Z
+                wrongPassword:
+                  summary: Wrong password, counting down to the lock
+                  value:
+                    status: 401
+                    error: UNAUTHORIZED
+                    message: Invalid credentials. 3 attempt(s) left
                     timestamp: 2026-07-20T15:00:00Z
         '403':
           description: Business rule violation

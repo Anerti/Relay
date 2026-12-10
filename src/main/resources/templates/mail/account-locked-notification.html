@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="format-detection" content="telephone=no">
+    <meta name="color-scheme" content="dark">
+    <meta name="supported-color-schemes" content="dark">
+    <title>Account Locked</title>
+</head>
+<body bgcolor="#0c0a09" style="margin: 0; padding: 0; background-color: #0c0a09; color: #f5f5f4; font-family: 'Gentium Book Plus', Georgia, 'Times New Roman', serif;">
+    <!--[if mso]>
+    <table width="600" cellpadding="0" cellspacing="0"><tr><td>
+    <![endif]-->
+    <table width="100%" bgcolor="#0c0a09" cellpadding="0" cellspacing="0" role="presentation" style="background-color: #0c0a09; padding: 40px 16px;">
+        <tr>
+            <td align="center">
+                <!--[if mso]>
+                <table width="520" cellpadding="0" cellspacing="0"><tr><td>
+                <![endif]-->
+                <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="max-width: 520px; font-family: 'Gentium Book Plus', Georgia, 'Times New Roman', serif;">
+                    <tr>
+                        <td style="padding: 0 0 32px; color: #f5f5f4; font-size: 22px; letter-spacing: 6px; mso-line-height-rule: exactly; line-height: 28px;">RELAY</td>
+                    </tr>
+
+                    <tr>
+                        <td style="border-top: 1px solid #403214; padding: 40px 0 0;">
+                            <h1 style="margin: 0; color: #f5f5f4; font-size: 36px; font-weight: normal; mso-line-height-rule: exactly; line-height: 40px;">
+                                Your account is <em style="font-weight: bold;">locked.</em>
+                            </h1>
+                            <p style="margin: 16px 0 0; color: #a8a29e; font-size: 17px; mso-line-height-rule: exactly; line-height: 27px;">
+                                Hello <span th:text="${mail.firstName}" style="color: #f5f5f4;">John</span>, we have temporarily locked your account after five consecutive unsuccessful sign-in attempts. This is a precautionary measure to protect your account against unauthorized access. While it remains locked, no one can sign in to it, including you.
+                            </p>
+                        </td>
+                    </tr>
+
+                    <tr>
+                        <td align="center" style="padding: 36px 0 12px;">
+                            <span style="display: inline-block; border: 1px solid #b8902e; color: #f5f5f4; font-size: 19px; font-style: italic; font-weight: bold; padding: 12px 36px; mso-line-height-rule: exactly; line-height: 24px;">Account status: Locked</span>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td align="center" style="padding: 0 0 40px; border-bottom: 1px solid #403214; color: #78716c; font-size: 14px; mso-line-height-rule: exactly; line-height: 22px;">
+                            To restore access, request an <span style="color: #d6d3d1;">account unlock link</span> with the email address associated with your account.
+                        </td>
+                    </tr>
+
+                    <tr>
+                        <td style="padding: 32px 0 12px; color: #a8a29e; font-size: 13px; letter-spacing: 2px; mso-line-height-rule: exactly; line-height: 20px;">Details of the last attempt</td>
+                    </tr>
+                    <tr>
+                        <td>
+                            <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="font-size: 14px; mso-line-height-rule: exactly; line-height: 20px;">
+                                <tr>
+                                    <td width="130" valign="top" style="padding: 9px 12px 9px 0; color: #78716c; border-bottom: 1px solid #292524;">IP Address</td>
+                                    <td th:text="${mail.client.ipAddress}" style="padding: 9px 0; color: #d6d3d1; border-bottom: 1px solid #292524; word-wrap: break-word;">203.0.113.42</td>
+                                </tr>
+                                <tr>
+                                    <td width="130" valign="top" style="padding: 9px 12px 9px 0; color: #78716c; border-bottom: 1px solid #292524;">Continent</td>
+                                    <td th:text="${mail.client.geoIp?.continent} ?: 'N/A'" style="padding: 9px 0; color: #d6d3d1; border-bottom: 1px solid #292524; word-wrap: break-word;">Europe</td>
+                                </tr>
+                                <tr>
+                                    <td width="130" valign="top" style="padding: 9px 12px 9px 0; color: #78716c; border-bottom: 1px solid #292524;">Country</td>
+                                    <td th:text="${mail.client.geoIp?.country} ?: 'N/A'" style="padding: 9px 0; color: #d6d3d1; border-bottom: 1px solid #292524; word-wrap: break-word;">Portugal</td>
+                                </tr>
+                                <tr>
+                                    <td width="130" valign="top" style="padding: 9px 12px 9px 0; color: #78716c; border-bottom: 1px solid #292524;">City</td>
+                                    <td th:text="${mail.client.geoIp?.city} ?: 'N/A'" style="padding: 9px 0; color: #d6d3d1; border-bottom: 1px solid #292524; word-wrap: break-word;">Lisbon</td>
+                                </tr>
+                                <tr>
+                                    <td width="130" valign="top" style="padding: 9px 12px 9px 0; color: #78716c; border-bottom: 1px solid #292524;">Timezone</td>
+                                    <td th:text="${mail.client.geoIp?.timezone} ?: 'N/A'" style="padding: 9px 0; color: #d6d3d1; border-bottom: 1px solid #292524; word-wrap: break-word;">Europe/Lisbon</td>
+                                </tr>
+                                <tr>
+                                    <td width="130" valign="top" style="padding: 9px 12px 9px 0; color: #78716c; border-bottom: 1px solid #292524;">Latitude</td>
+                                    <td th:text="${mail.client.geoIp?.latitude} ?: 'N/A'" style="padding: 9px 0; color: #d6d3d1; border-bottom: 1px solid #292524; word-wrap: break-word;">38.7167</td>
+                                </tr>
+                                <tr>
+                                    <td width="130" valign="top" style="padding: 9px 12px 9px 0; color: #78716c; border-bottom: 1px solid #292524;">Longitude</td>
+                                    <td th:text="${mail.client.geoIp?.longitude} ?: 'N/A'" style="padding: 9px 0; color: #d6d3d1; border-bottom: 1px solid #292524; word-wrap: break-word;">-9.1333</td>
+                                </tr>
+                                <tr>
+                                    <td width="130" valign="top" style="padding: 9px 12px 9px 0; color: #78716c; border-bottom: 1px solid #292524;">Accuracy Radius</td>
+                                    <td th:text="${mail.client.geoIp?.accuracyRadius} != null ? ${mail.client.geoIp?.accuracyRadius} + ' km' : 'N/A'" style="padding: 9px 0; color: #d6d3d1; border-bottom: 1px solid #292524; word-wrap: break-word;">20 km</td>
+                                </tr>
+                                <tr>
+                                    <td width="130" valign="top" style="padding: 9px 12px 9px 0; color: #78716c; border-bottom: 1px solid #292524;">Organization</td>
+                                    <td th:text="${mail.client.geoIp?.autonomousSystemOrganization} ?: 'N/A'" style="padding: 9px 0; color: #d6d3d1; border-bottom: 1px solid #292524; word-wrap: break-word;">MEO - SERVICOS DE COMUNICACOES E MULTIMEDIA S.A.</td>
+                                </tr>
+                                <tr>
+                                    <td width="130" valign="top" style="padding: 9px 12px 9px 0; color: #78716c; border-bottom: 1px solid #292524;">User Agent</td>
+                                    <td th:text="${mail.client.userAgent}" style="padding: 9px 0; color: #d6d3d1; border-bottom: 1px solid #292524; word-wrap: break-word; word-break: break-word;">Mozilla/5.0</td>
+                                </tr>
+                                <tr>
+                                    <td width="130" valign="top" style="padding: 9px 12px 9px 0; color: #78716c;">Locked At</td>
+                                    <td th:text="${mail.time}" style="padding: 9px 0; color: #d6d3d1; word-wrap: break-word;">2025-01-01T00:00:00Z</td>
+                                </tr>
+                            </table>
+                        </td>
+                    </tr>
+
+                    <tr>
+                        <td style="padding: 32px 0 24px; color: #fca5a5; font-size: 13px; mso-line-height-rule: exactly; line-height: 20px;">
+                            The IP address above has also been banned from your account. If these attempts were yours, request the unlock link from another network, then authorize that address again from your hosts.<br><br>
+                            If you did not make these attempts, someone may be trying to access your account. Once it is unlocked, change your password immediately.
+                        </td>
+                    </tr>
+                    <tr>
+                        <td height="1" style="height: 1px; font-size: 0; line-height: 0; border-top: 1px solid #624d1b;">&nbsp;</td>
+                    </tr>
+                </table>
+                <!--[if mso]>
+                </td></tr></table>
+                <![endif]-->
+            </td>
+        </tr>
+    </table>
+    <!--[if mso]>
+    </td></tr></table>
+    <![endif]-->
+</body>
+</html>
