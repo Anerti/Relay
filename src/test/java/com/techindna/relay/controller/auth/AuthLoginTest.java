@@ -54,7 +54,9 @@ class AuthLoginTest extends TestcontainersConfig {
     private static final String TOKEN_PREFIX = "auth:verification:";
     private static final String PASSWORD = "StrongPassword1!";
     private static final String LOGIN_IP = "203.0.113.42";
-    private static final String INVALID_CREDENTIALS = "Invalid username/email or password.";
+    private static final String INVALID_CREDENTIALS = "Invalid credentials. %d attempt(s) left";
+    private static final String ACCOUNT_LOCKED =
+            "This account has been locked after too many unsuccessful sign-in attempts.";
 
     @Autowired private MockMvc mockMvc;
 
@@ -134,7 +136,7 @@ class AuthLoginTest extends TestcontainersConfig {
 
         login(body("jdoe", null, "WrongPassword1!"), LOGIN_IP)
                 .andExpect(status().isUnauthorized())
-                .andExpect(jsonPath("$.message").value(INVALID_CREDENTIALS));
+                .andExpect(jsonPath("$.message").value(INVALID_CREDENTIALS.formatted(4)));
 
         assertThat(redis.keys(TOKEN_PREFIX + "*")).isEmpty();
         assertThat(hostRepository.count()).isOne();
@@ -149,7 +151,7 @@ class AuthLoginTest extends TestcontainersConfig {
     void unknownUsernameIsUnauthorized() throws Exception {
         login(body("unknown", null, PASSWORD), LOGIN_IP)
                 .andExpect(status().isUnauthorized())
-                .andExpect(jsonPath("$.message").value(INVALID_CREDENTIALS));
+                .andExpect(jsonPath("$.message").value(INVALID_CREDENTIALS.formatted(5)));
     }
 
     @Test
@@ -177,19 +179,94 @@ class AuthLoginTest extends TestcontainersConfig {
         }
         start.countDown();
 
+        List<Integer> codes = new ArrayList<>();
         for (Future<Integer> s : statuses) {
-            assertThat(s.get()).isEqualTo(401);
+            codes.add(s.get());
         }
         pool.shutdown();
+        assertThat(codes).containsExactlyInAnyOrder(401, 401, 401, 401, 403, 403);
         assertThat(hostRepository.count()).isOne();
-        assertThat(eventLogRepository.count()).isEqualTo(6);
+        assertThat(
+                        eventLogRepository.findAll().stream()
+                                .filter(e -> e.getSeverity() == EventLogSeverity.MEDIUM))
+                .hasSize(6);
+        assertThat(userRepository.findAll().getFirst().getStatus()).isEqualTo(UserStatus.LOCKED);
+    }
+
+    @Test
+    void fifthWrongPasswordLocksAccount() throws Exception {
+        JUser user = createUser(true, UserStatus.ACTIVE);
+        for (int i = 0; i < 4; i++) {
+            login(body("jdoe", null, "WrongPassword1!"))
+                    .andExpect(status().isUnauthorized())
+                    .andExpect(jsonPath("$.message").value(INVALID_CREDENTIALS.formatted(4 - i)));
+        }
+
+        login(body("jdoe", null, "WrongPassword1!"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.message").value(ACCOUNT_LOCKED));
+
+        assertThat(userRepository.findById(user.getId()).orElseThrow().getStatus())
+                .isEqualTo(UserStatus.LOCKED);
+        List<JEventLog> locks =
+                eventLogRepository.findAll().stream()
+                        .filter(e -> e.getSeverity() == EventLogSeverity.HIGH)
+                        .toList();
+        assertThat(locks).hasSize(1);
+        assertThat(locks.getFirst().getDescription())
+                .isEqualTo("[LOGIN FAILED]: account locked after too many failed attempts");
+
+        assertThat(latestEmail())
+                .contains(
+                        "jdoe@example.com",
+                        "Your account has been locked",
+                        "203.0.113.42",
+                        "Lisbon",
+                        "AuthLoginTest")
+                .containsPattern("Locked At\\s+\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z");
+
+        login(body("jdoe", null, PASSWORD))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.message").value(ACCOUNT_LOCKED));
+        assertThat(redis.keys(TOKEN_PREFIX + "*")).isEmpty();
+    }
+
+    @Test
+    void failedLockNotificationStillLocksAccount() throws Exception {
+        JUser user = createUser(true, UserStatus.ACTIVE);
+        for (int i = 0; i < 4; i++) {
+            login(body("jdoe", null, "WrongPassword1!")).andExpect(status().isUnauthorized());
+        }
+        doThrow(new MailSendException("SMTP unavailable")).when(emailService).sendMail(any());
+
+        login(body("jdoe", null, "WrongPassword1!"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.message").value(ACCOUNT_LOCKED));
+
+        assertThat(userRepository.findById(user.getId()).orElseThrow().getStatus())
+                .isEqualTo(UserStatus.LOCKED);
+    }
+
+    @Test
+    void successfulLoginResetsFailedAttempts() throws Exception {
+        JUser user = createUser(true, UserStatus.ACTIVE);
+        for (int i = 0; i < 4; i++) {
+            login(body("jdoe", null, "WrongPassword1!")).andExpect(status().isUnauthorized());
+        }
+        login(body("jdoe", null, PASSWORD)).andExpect(status().isAccepted());
+
+        for (int i = 0; i < 4; i++) {
+            login(body("jdoe", null, "WrongPassword1!")).andExpect(status().isUnauthorized());
+        }
+        assertThat(userRepository.findById(user.getId()).orElseThrow().getStatus())
+                .isEqualTo(UserStatus.ACTIVE);
     }
 
     @Test
     void unknownEmailIsUnauthorized() throws Exception {
         login(body(null, "unknown@example.com", PASSWORD), LOGIN_IP)
                 .andExpect(status().isUnauthorized())
-                .andExpect(jsonPath("$.message").value(INVALID_CREDENTIALS));
+                .andExpect(jsonPath("$.message").value(INVALID_CREDENTIALS.formatted(5)));
     }
 
     @Test
