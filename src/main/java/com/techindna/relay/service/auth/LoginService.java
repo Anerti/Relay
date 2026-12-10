@@ -3,9 +3,11 @@ package com.techindna.relay.service.auth;
 import com.techindna.relay.dto.LoginInput;
 import com.techindna.relay.dto.MessageBody;
 import com.techindna.relay.entity.enums.EventLogSeverity;
+import com.techindna.relay.entity.enums.HostStatus;
 import com.techindna.relay.entity.enums.UserStatus;
 import com.techindna.relay.exception.http.ForbiddenException;
 import com.techindna.relay.exception.http.UnauthorizedException;
+import com.techindna.relay.repository.HostRepository;
 import com.techindna.relay.repository.UserRepository;
 import com.techindna.relay.repository.model.JHost;
 import com.techindna.relay.repository.model.JUser;
@@ -16,6 +18,7 @@ import com.techindna.relay.service.redis.LoginAttemptService;
 import com.techindna.relay.validator.AuthValidator;
 import com.techindna.relay.validator.DataValidator;
 import jakarta.servlet.http.HttpServletRequest;
+import java.time.Instant;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -38,6 +41,7 @@ public class LoginService {
     private final LoginAttemptService loginAttemptService;
     private final DataValidator dataValidator;
     private final UserRepository userRepository;
+    private final HostRepository hostRepository;
     private final PasswordEncoder passwordEncoder;
     private final HostEventService hostEventService;
     private final VerificationEmailService verificationEmailService;
@@ -71,11 +75,22 @@ public class LoginService {
                 "[LOGIN FAILED]: account locked",
                 ACCOUNT_LOCKED_MESSAGE,
                 request);
+        hostEventService.rejectBannedHost(
+                host, EventLogSeverity.MEDIUM, "[LOGIN FAILED]: host banned", request);
+
+        long attempts = loginAttemptService.recordFailure(user.getId());
+        if (attempts > MAX_ATTEMPTS) {
+            user.setStatus(UserStatus.LOCKED);
+            userRepository.save(user);
+            hostEventService.logEvent(
+                    host, EventLogSeverity.MEDIUM, "[LOGIN FAILED]: account locked", request);
+            throw new ForbiddenException(ACCOUNT_LOCKED_MESSAGE);
+        }
 
         if (passwordEncoder.matches(input.password(), user.getPassword())) {
             return handleSuccessfulLogin(user, host, request);
         }
-        throw handleBruteForce(user, host, request);
+        throw handleBruteForce(user, host, attempts, request);
     }
 
     private MessageBody handleSuccessfulLogin(JUser user, JHost host, HttpServletRequest request) {
@@ -87,8 +102,6 @@ public class LoginService {
                 "[LOGIN FAILED]: account not verified",
                 ACCOUNT_NOT_VERIFIED_MESSAGE,
                 request);
-        hostEventService.rejectBannedHost(
-                host, EventLogSeverity.MEDIUM, "[LOGIN FAILED]: host banned", request);
 
         hostEventService.logEvent(
                 host, EventLogSeverity.INFO, "[LOGIN]: Verification link requested", request);
@@ -96,24 +109,36 @@ public class LoginService {
         return new MessageBody("A verification link has been sent to your email");
     }
 
-    private RuntimeException handleBruteForce(JUser user, JHost host, HttpServletRequest request) {
+    private RuntimeException handleBruteForce(
+            JUser user, JHost host, long attempts, HttpServletRequest request) {
         hostEventService.logEvent(
                 host, EventLogSeverity.MEDIUM, "[LOGIN FAILED]: invalid credentials", request);
 
-        long attempts = loginAttemptService.recordFailure(user.getId());
-        int remainingAttempts = (int) Math.max(0, MAX_ATTEMPTS - attempts);
-        if (remainingAttempts == 0) {
-            user.setStatus(UserStatus.LOCKED);
-            userRepository.save(user);
-            hostEventService.logEvent(
-                    host,
-                    EventLogSeverity.HIGH,
-                    "[LOGIN FAILED]: account locked after too many failed attempts",
-                    request);
-            accountLockedNotificationService.sendAccountLockedNotification(user, request);
-            return new ForbiddenException(ACCOUNT_LOCKED_MESSAGE);
+        if (attempts < MAX_ATTEMPTS) {
+            return new UnauthorizedException(
+                    String.format(INVALID_CREDENTIALS_MESSAGE, MAX_ATTEMPTS - attempts));
         }
-        return new UnauthorizedException(
-                String.format(INVALID_CREDENTIALS_MESSAGE, remainingAttempts));
+
+        user.setStatus(UserStatus.LOCKED);
+        userRepository.save(user);
+        hostEventService.logEvent(
+                host,
+                EventLogSeverity.HIGH,
+                "[LOGIN FAILED]: account locked after too many failed attempts",
+                request);
+
+        host.setStatus(HostStatus.BANNED);
+        host.setUpdatedAt(Instant.now());
+        hostRepository.save(host);
+        hostEventService.logEvent(
+                host,
+                EventLogSeverity.HIGH,
+                "[HOST]: Host "
+                        + host.getIpAddress().getHostAddress()
+                        + " banned after too many failed sign-in attempts",
+                request);
+
+        accountLockedNotificationService.sendAccountLockedNotification(user, request);
+        return new ForbiddenException(ACCOUNT_LOCKED_MESSAGE);
     }
 }

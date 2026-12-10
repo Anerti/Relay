@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -162,12 +163,12 @@ class AuthLoginTest extends TestcontainersConfig {
     }
 
     @Test
-    void concurrentAttemptsFromNewHostAreAllAudited() throws Exception {
+    void parallelGuessesCheckAtMostFivePasswordsAndAreAllAudited() throws Exception {
         createUser(true, UserStatus.ACTIVE);
-        ExecutorService pool = Executors.newFixedThreadPool(6);
+        ExecutorService pool = Executors.newFixedThreadPool(10);
         CountDownLatch start = new CountDownLatch(1);
         List<Future<Integer>> statuses = new ArrayList<>();
-        for (int i = 0; i < 6; i++) {
+        for (int i = 0; i < 10; i++) {
             statuses.add(
                     pool.submit(() -> {
                         start.await();
@@ -184,12 +185,16 @@ class AuthLoginTest extends TestcontainersConfig {
             codes.add(s.get());
         }
         pool.shutdown();
-        assertThat(codes).containsExactlyInAnyOrder(401, 401, 401, 401, 403, 403);
+        assertThat(codes)
+                .containsExactlyInAnyOrder(401, 401, 401, 401, 403, 403, 403, 403, 403, 403);
+        verify(passwordEncoder, times(5)).matches(any(), any());
+        verify(emailService, times(1)).sendMail(any());
         assertThat(hostRepository.count()).isOne();
+        assertThat(hostRepository.findAll().getFirst().getStatus()).isEqualTo(HostStatus.BANNED);
         assertThat(
                         eventLogRepository.findAll().stream()
                                 .filter(e -> e.getSeverity() == EventLogSeverity.MEDIUM))
-                .hasSize(6);
+                .hasSize(10);
         assertThat(userRepository.findAll().getFirst().getStatus()).isEqualTo(UserStatus.LOCKED);
     }
 
@@ -212,9 +217,14 @@ class AuthLoginTest extends TestcontainersConfig {
                 eventLogRepository.findAll().stream()
                         .filter(e -> e.getSeverity() == EventLogSeverity.HIGH)
                         .toList();
-        assertThat(locks).hasSize(1);
-        assertThat(locks.getFirst().getDescription())
-                .isEqualTo("[LOGIN FAILED]: account locked after too many failed attempts");
+        assertThat(locks)
+                .extracting(JEventLog::getDescription)
+                .containsExactlyInAnyOrder(
+                        "[LOGIN FAILED]: account locked after too many failed attempts",
+                        "[HOST]: Host "
+                                + LOGIN_IP
+                                + " banned after too many failed sign-in attempts");
+        assertThat(hostRepository.findAll().getFirst().getStatus()).isEqualTo(HostStatus.BANNED);
 
         assertThat(latestEmail())
                 .contains(
@@ -222,13 +232,30 @@ class AuthLoginTest extends TestcontainersConfig {
                         "Your account has been locked",
                         "203.0.113.42",
                         "Lisbon",
-                        "AuthLoginTest")
+                        "AuthLoginTest",
+                        "has also been banned from your account")
                 .containsPattern("Locked At\\s+\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z");
 
         login(body("jdoe", null, PASSWORD))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.message").value(ACCOUNT_LOCKED));
         assertThat(redis.keys(TOKEN_PREFIX + "*")).isEmpty();
+    }
+
+    @Test
+    void attemptPastTheLimitIsRejectedWithoutCheckingThePassword() throws Exception {
+        JUser user = createUser(true, UserStatus.ACTIVE);
+        redis.opsForValue().set("auth:login:attempts:" + user.getId(), "5");
+
+        login(body("jdoe", null, PASSWORD))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.message").value(ACCOUNT_LOCKED));
+
+        verify(passwordEncoder, never()).matches(any(), any());
+        assertThat(userRepository.findById(user.getId()).orElseThrow().getStatus())
+                .isEqualTo(UserStatus.LOCKED);
+        assertThat(redis.keys(TOKEN_PREFIX + "*")).isEmpty();
+        assertBlockedEvent("account locked");
     }
 
     @Test
@@ -338,6 +365,8 @@ class AuthLoginTest extends TestcontainersConfig {
         assertThat(redis.keys(TOKEN_PREFIX + "*")).isEmpty();
         assertThat(hostRepository.findAll().getFirst().getStatus()).isEqualTo(HostStatus.BANNED);
         assertBlockedEvent("host banned");
+        verify(passwordEncoder, never()).matches(any(), any());
+        assertThat(redis.hasKey("auth:login:attempts:" + user.getId())).isFalse();
     }
 
     @Test

@@ -33,7 +33,6 @@ public class AccountLockedNotificationService {
                                 Instant.now().truncatedTo(ChronoUnit.SECONDS)),
                         clientDetailsService.clientDetails(request));
 
-        // A mail failure must not roll the lock back: the account would stay open to guessing.
         try {
             emailService.sendMail(
                     new EmailDetails(
