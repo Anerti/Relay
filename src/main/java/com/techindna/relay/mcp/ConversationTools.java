@@ -92,4 +92,28 @@ public class ConversationTools {
             return "Conversation deleted";
         });
     }
+
+    @Tool(
+            description =
+                    "Delete one message, prompt or reply, of one of the caller's own AI"
+                            + " conversations.")
+    public String deleteConversationMessage(
+            @ToolParam(description = "Id of the caller's conversation, from listConversations")
+                    String conversationId,
+            @ToolParam(
+                            description =
+                                    "Id of the conversation message to delete, from"
+                                            + " listConversationMessages")
+                    String messageId) {
+        return call(() -> {
+            conversationService
+                    .getObject()
+                    .deleteConversationMessage(
+                            uuidOf("conversationId", conversationId),
+                            uuidOf("messageId", messageId),
+                            caller(),
+                            request());
+            return "Conversation message deleted";
+        });
+    }
 }

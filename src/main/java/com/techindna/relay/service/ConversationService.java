@@ -25,6 +25,7 @@ import com.techindna.relay.service.mapper.ConversationMessageMapper;
 import com.techindna.relay.validator.ConversationValidator;
 import com.techindna.relay.validator.DataValidator;
 import jakarta.servlet.http.HttpServletRequest;
+import java.time.Instant;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
@@ -41,6 +42,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 public class ConversationService {
 
     private static final String CONVERSATION_NOT_FOUND = "Conversation not found";
+    private static final String CONVERSATION_MESSAGE_NOT_FOUND = "Conversation message not found";
     private static final String USER_NOT_FOUND = "User not found";
 
     private final ConversationRepository conversationRepository;
@@ -168,6 +170,35 @@ public class ConversationService {
                 host,
                 EventLogSeverity.INFO,
                 "[CONVERSATION]: Conversation " + conversationId + " deleted",
+                request);
+    }
+
+    @Transactional
+    public void deleteConversationMessage(
+            UUID conversationId,
+            UUID messageId,
+            Authentication authentication,
+            HttpServletRequest request) {
+        JUser caller =
+                userRepository
+                        .findById(UUID.fromString(authentication.getName()))
+                        .orElseThrow(() -> new NotFoundException(USER_NOT_FOUND));
+
+        JHost host = hostEventService.recordHost(caller, request);
+
+        if (conversationMessageRepository.softDelete(
+                        messageId, conversationId, caller.getId(), Instant.now())
+                == 0) {
+            conversationRepository
+                    .findByIdAndUserId(conversationId, caller.getId())
+                    .orElseThrow(() -> new NotFoundException(CONVERSATION_NOT_FOUND));
+            throw new NotFoundException(CONVERSATION_MESSAGE_NOT_FOUND);
+        }
+
+        hostEventService.logEvent(
+                host,
+                EventLogSeverity.INFO,
+                "[CONVERSATION]: Conversation message " + messageId + " deleted",
                 request);
     }
 

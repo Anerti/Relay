@@ -183,7 +183,8 @@ class McpServerTest extends TestcontainersConfig {
                                         "deleteMessage",
                                         "listConversations",
                                         "listConversationMessages",
-                                        "deleteConversation")));
+                                        "deleteConversation",
+                                        "deleteConversationMessage")));
     }
 
     @Test
@@ -583,6 +584,93 @@ class McpServerTest extends TestcontainersConfig {
                 Map.of("conversationId", "last"),
                 caller,
                 "Invalid parameter: conversationId");
+    }
+
+    @Test
+    void deleteConversationMessageSoftDeletesIt() throws Exception {
+        JUser caller = createUser("jdoe", UserRole.GUEST);
+        JConversation conversation =
+                conversationRepository.saveAndFlush(
+                        JConversation.builder().user(caller).title("Three days in Lisbon").build());
+        JConversationMessage message =
+                conversationMessageRepository.saveAndFlush(
+                        JConversationMessage.builder()
+                                .conversation(conversation)
+                                .content("Suggest a three-day itinerary for Lisbon.")
+                                .build());
+
+        JsonNode deleted =
+                callTool(
+                        "deleteConversationMessage",
+                        Map.of(
+                                "conversationId", conversation.getId().toString(),
+                                "messageId", message.getId().toString()),
+                        caller);
+
+        assertThat(deleted.asString()).isEqualTo("Conversation message deleted");
+        assertThat(
+                        conversationMessageRepository
+                                .findById(message.getId())
+                                .orElseThrow()
+                                .getDeletedAt())
+                .isNotNull();
+    }
+
+    @Test
+    void deleteConversationMessageRejectsAnotherUsersConversation() throws Exception {
+        JUser caller = createUser("jdoe", UserRole.GUEST);
+        JUser other = createUser("alice", UserRole.GUEST);
+        JConversation conversation =
+                conversationRepository.saveAndFlush(
+                        JConversation.builder().user(other).title("Her own conversation").build());
+        JConversationMessage message =
+                conversationMessageRepository.saveAndFlush(
+                        JConversationMessage.builder()
+                                .conversation(conversation)
+                                .content("Her prompt")
+                                .build());
+
+        assertToolError(
+                "deleteConversationMessage",
+                Map.of(
+                        "conversationId", conversation.getId().toString(),
+                        "messageId", message.getId().toString()),
+                caller,
+                "Conversation not found");
+
+        assertThat(
+                        conversationMessageRepository
+                                .findById(message.getId())
+                                .orElseThrow()
+                                .getDeletedAt())
+                .isNull();
+    }
+
+    @Test
+    void unknownConversationMessageOnDeleteIsReported() throws Exception {
+        JUser caller = createUser("jdoe", UserRole.GUEST);
+        JConversation conversation =
+                conversationRepository.saveAndFlush(
+                        JConversation.builder().user(caller).title("Three days in Lisbon").build());
+
+        assertToolError(
+                "deleteConversationMessage",
+                Map.of(
+                        "conversationId", conversation.getId().toString(),
+                        "messageId", UUID.randomUUID().toString()),
+                caller,
+                "Conversation message not found");
+    }
+
+    @Test
+    void malformedMessageIdOnDeleteMessageIsReported() throws Exception {
+        JUser caller = createUser("jdoe", UserRole.GUEST);
+
+        assertToolError(
+                "deleteConversationMessage",
+                Map.of("conversationId", UUID.randomUUID().toString(), "messageId", "last"),
+                caller,
+                "Invalid parameter: messageId");
     }
 
     private JsonNode callTool(String tool, Map<String, Object> arguments, JUser caller)
