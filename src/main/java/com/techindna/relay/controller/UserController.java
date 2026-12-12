@@ -33,9 +33,8 @@ public class UserController {
             @RequestParam(defaultValue = "asc") String order,
             @RequestParam(defaultValue = "guest") String role,
             @RequestParam(defaultValue = "${app.pagination.default-page}") int page,
-            @RequestParam(defaultValue = "${app.pagination.default-size}") int size,
-            Authentication authentication) {
-        return userService.listUsers(search, order, role, page, size, authentication);
+            @RequestParam(defaultValue = "${app.pagination.default-size}") int size) {
+        return userService.listUsers(search, order, role, page, size);
     }
 
     @GetMapping("/{userId}")

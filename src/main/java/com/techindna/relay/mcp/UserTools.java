@@ -26,9 +26,7 @@ public class UserTools {
     private final UserService userService;
     private final PaginationDefaults paginationDefaults;
 
-    @Tool(
-            description =
-                    "List Relay accounts of one role, sorted by creation date. Superusers only.")
+    @Tool(description = "List Relay accounts of one role, sorted by creation date.")
     public PageResponse<User> listUsers(
             @ToolParam(
                             required = false,
@@ -45,8 +43,7 @@ public class UserTools {
                         order,
                         role,
                         paginationDefaults.pageOf(page),
-                        paginationDefaults.sizeOf(size),
-                        caller()));
+                        paginationDefaults.sizeOf(size)));
     }
 
     @Tool(

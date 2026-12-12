@@ -1253,10 +1253,10 @@ paths:
   /users:
     get:
       operationId: listUsers
-      summary: List users (paginated, superuser only)
+      summary: List users (paginated)
       description: >-
         Returns one page of accounts with the given role, sorted by creation date.
-        Only a superuser may call it; any other caller gets 403 before the query runs.
+        Any authenticated caller may list accounts.
       tags: [Users]
       security:
         - bearerAuth: []
@@ -1305,7 +1305,7 @@ paths:
           in: query
           schema:
             type: integer
-            default: 20
+            default: 10
             minimum: 1
             maximum: 100
           description: Page size
@@ -1339,21 +1339,12 @@ paths:
                 message: Authentication required.
                 timestamp: 2026-07-20T15:00:00Z
         '403':
-          description: >-
-            The caller is not a superuser (a guest, or a token without a role), or the
-            token is bound to a different IP than the request's
+          description: The token is bound to a different IP than the request's client IP.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorBody'
               examples:
-                notSuperuser:
-                  summary: Superuser role required
-                  value:
-                    status: 403
-                    error: FORBIDDEN
-                    message: Insufficient privileges.
-                    timestamp: 2026-07-20T15:00:00Z
                 otherIp:
                   summary: Token bound to another IP address
                   value:

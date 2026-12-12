@@ -253,23 +253,24 @@ class UserListTest extends TestcontainersConfig {
     }
 
     @Test
-    void guestIsForbidden() throws Exception {
+    void guestCanListUsers() throws Exception {
         JUser guest = createUser("jane", UserRole.GUEST);
 
         listUsers("/users", guest)
-                .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.message").value("Insufficient privileges."));
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[0].username").value("jane"));
     }
 
     @Test
-    void tokenWithoutRoleIsForbidden() throws Exception {
+    void tokenWithoutRoleCanListUsers() throws Exception {
         JUser admin = createUser("admin", UserRole.SUPERUSER);
+        createUser("jane", UserRole.GUEST);
 
         perform(
                         get("/users"),
                         jwtTokenProvider.generateToken(admin.getId().toString(), null, CLIENT_IP))
-                .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.message").value("Insufficient privileges."));
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[0].username").value("jane"));
     }
 
     @Test

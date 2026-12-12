@@ -199,10 +199,13 @@ class McpServerTest extends TestcontainersConfig {
     }
 
     @Test
-    void guestCannotListUsers() throws Exception {
+    void guestCanListUsers() throws Exception {
         JUser caller = createUser("jdoe", UserRole.GUEST);
 
-        assertToolError("listUsers", Map.of(), caller, "Insufficient privileges.");
+        JsonNode page = callTool("listUsers", Map.of(), caller);
+
+        assertThat(page.at("/data/0/username").asString()).isEqualTo("jdoe");
+        assertThat(page.at("/meta/total").asLong()).isOne();
     }
 
     @Test
