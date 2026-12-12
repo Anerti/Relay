@@ -8,9 +8,7 @@ import static com.techindna.relay.mcp.ToolSupport.SIZE;
 import static com.techindna.relay.mcp.ToolSupport.accountOf;
 import static com.techindna.relay.mcp.ToolSupport.call;
 import static com.techindna.relay.mcp.ToolSupport.caller;
-import static com.techindna.relay.mcp.ToolSupport.pageOf;
 import static com.techindna.relay.mcp.ToolSupport.request;
-import static com.techindna.relay.mcp.ToolSupport.sizeOf;
 import static com.techindna.relay.mcp.ToolSupport.uuidOf;
 
 import com.techindna.relay.dto.PageResponse;
@@ -27,6 +25,7 @@ import org.springframework.stereotype.Component;
 public class HostTools {
 
     private final HostService hostService;
+    private final PaginationDefaults paginationDefaults;
 
     @Tool(
             description =
@@ -39,7 +38,11 @@ public class HostTools {
             @ToolParam(required = false, description = SIZE) Integer size) {
         return call(() ->
                 hostService.listHosts(
-                        accountOf(userId), order, pageOf(page), sizeOf(size), caller()));
+                        accountOf(userId),
+                        order,
+                        paginationDefaults.pageOf(page),
+                        paginationDefaults.sizeOf(size),
+                        caller()));
     }
 
     @Tool(description = "Ban a host from an account or authorize it again.")

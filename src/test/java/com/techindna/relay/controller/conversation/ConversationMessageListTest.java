@@ -101,7 +101,7 @@ class ConversationMessageListTest extends TestcontainersConfig {
                 .andExpect(jsonPath("$.data[1].issuer").value("agent"))
                 .andExpect(jsonPath("$.data[1].content").value(ANSWER))
                 .andExpect(jsonPath("$.meta.page").value(1))
-                .andExpect(jsonPath("$.meta.size").value(20))
+                .andExpect(jsonPath("$.meta.size").value(10))
                 .andExpect(jsonPath("$.meta.total").value(2));
     }
 

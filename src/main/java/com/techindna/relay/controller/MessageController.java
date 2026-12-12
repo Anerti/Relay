@@ -32,8 +32,8 @@ public class MessageController {
             @PathVariable UUID callerId,
             @PathVariable UUID userId,
             @RequestParam(defaultValue = "asc") String order,
-            @RequestParam(defaultValue = "1") int page,
-            @RequestParam(defaultValue = "20") int size,
+            @RequestParam(defaultValue = "${app.pagination.default-page}") int page,
+            @RequestParam(defaultValue = "${app.pagination.default-size}") int size,
             Authentication authentication,
             HttpServletRequest request) {
         return messageService.listMessages(

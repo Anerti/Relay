@@ -8,9 +8,7 @@ import static com.techindna.relay.mcp.ToolSupport.SIZE;
 import static com.techindna.relay.mcp.ToolSupport.accountOf;
 import static com.techindna.relay.mcp.ToolSupport.call;
 import static com.techindna.relay.mcp.ToolSupport.caller;
-import static com.techindna.relay.mcp.ToolSupport.pageOf;
 import static com.techindna.relay.mcp.ToolSupport.request;
-import static com.techindna.relay.mcp.ToolSupport.sizeOf;
 import static com.techindna.relay.mcp.ToolSupport.uuidOf;
 
 import com.techindna.relay.dto.PageResponse;
@@ -27,6 +25,7 @@ import org.springframework.stereotype.Component;
 public class EventLogTools {
 
     private final EventLogService eventLogService;
+    private final PaginationDefaults paginationDefaults;
 
     @Tool(description = "List the event logs (sign-ins, changes, blocked attempts) of a host.")
     public PageResponse<EventLog> listEventLogs(
@@ -40,8 +39,8 @@ public class EventLogTools {
                         accountOf(userId),
                         uuidOf("hostId", hostId),
                         order,
-                        pageOf(page),
-                        sizeOf(size),
+                        paginationDefaults.pageOf(page),
+                        paginationDefaults.sizeOf(size),
                         caller(),
                         request()));
     }

@@ -8,9 +8,7 @@ import static com.techindna.relay.mcp.ToolSupport.SIZE;
 import static com.techindna.relay.mcp.ToolSupport.accountOf;
 import static com.techindna.relay.mcp.ToolSupport.call;
 import static com.techindna.relay.mcp.ToolSupport.caller;
-import static com.techindna.relay.mcp.ToolSupport.pageOf;
 import static com.techindna.relay.mcp.ToolSupport.request;
-import static com.techindna.relay.mcp.ToolSupport.sizeOf;
 
 import com.techindna.relay.dto.PageResponse;
 import com.techindna.relay.dto.UpdateUserInput;
@@ -26,6 +24,7 @@ import org.springframework.stereotype.Component;
 public class UserTools {
 
     private final UserService userService;
+    private final PaginationDefaults paginationDefaults;
 
     @Tool(
             description =
@@ -41,7 +40,13 @@ public class UserTools {
             @ToolParam(required = false, description = PAGE) Integer page,
             @ToolParam(required = false, description = SIZE) Integer size) {
         return call(() ->
-                userService.listUsers(search, order, role, pageOf(page), sizeOf(size), caller()));
+                userService.listUsers(
+                        search,
+                        order,
+                        role,
+                        paginationDefaults.pageOf(page),
+                        paginationDefaults.sizeOf(size),
+                        caller()));
     }
 
     @Tool(

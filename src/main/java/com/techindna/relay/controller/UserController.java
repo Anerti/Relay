@@ -32,8 +32,8 @@ public class UserController {
             @RequestParam(required = false) String search,
             @RequestParam(defaultValue = "asc") String order,
             @RequestParam(defaultValue = "guest") String role,
-            @RequestParam(defaultValue = "1") int page,
-            @RequestParam(defaultValue = "20") int size,
+            @RequestParam(defaultValue = "${app.pagination.default-page}") int page,
+            @RequestParam(defaultValue = "${app.pagination.default-size}") int size,
             Authentication authentication) {
         return userService.listUsers(search, order, role, page, size, authentication);
     }

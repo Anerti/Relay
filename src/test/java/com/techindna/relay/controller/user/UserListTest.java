@@ -68,7 +68,7 @@ class UserListTest extends TestcontainersConfig {
                 .andExpect(jsonPath("$.data[0]", not(hasKey("password"))))
                 .andExpect(jsonPath("$.data[0]", not(hasKey("verified"))))
                 .andExpect(jsonPath("$.meta.page").value(1))
-                .andExpect(jsonPath("$.meta.size").value(20))
+                .andExpect(jsonPath("$.meta.size").value(10))
                 .andExpect(jsonPath("$.meta.total").value(2));
     }
 

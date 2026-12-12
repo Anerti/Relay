@@ -7,9 +7,7 @@ import static com.techindna.relay.mcp.ToolSupport.SIZE;
 import static com.techindna.relay.mcp.ToolSupport.accountOf;
 import static com.techindna.relay.mcp.ToolSupport.call;
 import static com.techindna.relay.mcp.ToolSupport.caller;
-import static com.techindna.relay.mcp.ToolSupport.pageOf;
 import static com.techindna.relay.mcp.ToolSupport.request;
-import static com.techindna.relay.mcp.ToolSupport.sizeOf;
 import static com.techindna.relay.mcp.ToolSupport.uuidOf;
 
 import com.techindna.relay.dto.PageResponse;
@@ -26,6 +24,7 @@ import org.springframework.stereotype.Component;
 public class MessageTools {
 
     private final MessageService messageService;
+    private final PaginationDefaults paginationDefaults;
 
     @Tool(
             description =
@@ -43,8 +42,8 @@ public class MessageTools {
                         accountOf("callerId", callerId),
                         uuidOf("userId", userId),
                         order,
-                        pageOf(page),
-                        sizeOf(size),
+                        paginationDefaults.pageOf(page),
+                        paginationDefaults.sizeOf(size),
                         caller(),
                         request()));
     }
