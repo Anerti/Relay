@@ -61,14 +61,14 @@ class UserListTest extends TestcontainersConfig {
                 .andExpect(jsonPath("$.data[0].id").value(jane.getId().toString()))
                 .andExpect(jsonPath("$.data[0].firstName").value("Jane"))
                 .andExpect(jsonPath("$.data[0].lastName").value("Doe"))
-                .andExpect(jsonPath("$.data[0].email").value("jane@example.com"))
+                .andExpect(jsonPath("$.data[0]", not(hasKey("email"))))
                 .andExpect(jsonPath("$.data[0].role").value("guest"))
                 .andExpect(jsonPath("$.data[0].userStatus").value("active"))
                 .andExpect(jsonPath("$.data[0].createdAt").isNotEmpty())
                 .andExpect(jsonPath("$.data[0]", not(hasKey("password"))))
                 .andExpect(jsonPath("$.data[0]", not(hasKey("verified"))))
                 .andExpect(jsonPath("$.meta.page").value(1))
-                .andExpect(jsonPath("$.meta.size").value(20))
+                .andExpect(jsonPath("$.meta.size").value(10))
                 .andExpect(jsonPath("$.meta.total").value(2));
     }
 
@@ -119,7 +119,7 @@ class UserListTest extends TestcontainersConfig {
     }
 
     @Test
-    void searchMatchesNamesAndEmail() throws Exception {
+    void searchMatchesNames() throws Exception {
         JUser admin = createUser("admin", UserRole.SUPERUSER);
         createUser("jane", UserRole.GUEST);
         createUser("john", UserRole.GUEST);
@@ -128,8 +128,17 @@ class UserListTest extends TestcontainersConfig {
                 .andExpect(jsonPath("$.data[*].username", contains("jane", "john")));
         listUsers("/users?search=Jane", admin)
                 .andExpect(jsonPath("$.data[*].username", contains("jane")));
-        listUsers("/users?search=john@example", admin)
-                .andExpect(jsonPath("$.data[*].username", contains("john")));
+    }
+
+    @Test
+    void searchDoesNotMatchEmail() throws Exception {
+        JUser admin = createUser("admin", UserRole.SUPERUSER);
+        createUser("jane", UserRole.GUEST);
+
+        listUsers("/users?search=jane@example", admin)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data").value(nullValue()))
+                .andExpect(jsonPath("$.meta.total").value(0));
     }
 
     @Test
@@ -253,23 +262,25 @@ class UserListTest extends TestcontainersConfig {
     }
 
     @Test
-    void guestIsForbidden() throws Exception {
+    void guestCanListUsers() throws Exception {
         JUser guest = createUser("jane", UserRole.GUEST);
 
         listUsers("/users", guest)
-                .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.message").value("Insufficient privileges."));
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[0].username").value("jane"))
+                .andExpect(jsonPath("$.data[0]", not(hasKey("email"))));
     }
 
     @Test
-    void tokenWithoutRoleIsForbidden() throws Exception {
+    void tokenWithoutRoleCanListUsers() throws Exception {
         JUser admin = createUser("admin", UserRole.SUPERUSER);
+        createUser("jane", UserRole.GUEST);
 
         perform(
                         get("/users"),
                         jwtTokenProvider.generateToken(admin.getId().toString(), null, CLIENT_IP))
-                .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.message").value("Insufficient privileges."));
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[0].username").value("jane"));
     }
 
     @Test

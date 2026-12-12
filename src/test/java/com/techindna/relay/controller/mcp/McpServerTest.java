@@ -2,6 +2,7 @@ package com.techindna.relay.controller.mcp;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsInAnyOrder;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -14,6 +15,7 @@ import com.techindna.relay.entity.enums.EventLogSeverity;
 import com.techindna.relay.entity.enums.HostStatus;
 import com.techindna.relay.entity.enums.UserRole;
 import com.techindna.relay.entity.enums.UserStatus;
+import com.techindna.relay.mcp.PaginationDefaults;
 import com.techindna.relay.repository.ConversationMessageRepository;
 import com.techindna.relay.repository.ConversationRepository;
 import com.techindna.relay.repository.EventLogRepository;
@@ -27,6 +29,7 @@ import com.techindna.relay.repository.model.JHost;
 import com.techindna.relay.repository.model.JUser;
 import com.techindna.relay.security.jwt.JwtTokenProvider;
 import com.techindna.relay.service.UserService;
+import com.techindna.relay.validator.DataValidator;
 import java.net.InetAddress;
 import java.util.Map;
 import java.util.UUID;
@@ -68,6 +71,8 @@ class McpServerTest extends TestcontainersConfig {
     @Autowired private ConversationMessageRepository conversationMessageRepository;
 
     @Autowired private JwtTokenProvider jwtTokenProvider;
+
+    @Autowired private DataValidator dataValidator;
 
     @MockitoSpyBean private UserService userService;
 
@@ -199,10 +204,29 @@ class McpServerTest extends TestcontainersConfig {
     }
 
     @Test
-    void guestCannotListUsers() throws Exception {
+    void guestCanListUsers() throws Exception {
         JUser caller = createUser("jdoe", UserRole.GUEST);
 
-        assertToolError("listUsers", Map.of(), caller, "Insufficient privileges.");
+        JsonNode page = callTool("listUsers", Map.of(), caller);
+
+        assertThat(page.at("/data/0/username").asString()).isEqualTo("jdoe");
+        assertThat(page.at("/data/0").has("email")).isFalse();
+        assertThat(page.at("/meta/page").asInt()).isEqualTo(1);
+        assertThat(page.at("/meta/size").asInt()).isEqualTo(10);
+        assertThat(page.at("/meta/total").asLong()).isOne();
+    }
+
+    @Test
+    void paginationDefaultsRejectInvalidConfiguration() {
+        assertThrows(
+                IllegalStateException.class, () -> new PaginationDefaults(dataValidator, 0, 10));
+        assertThrows(
+                IllegalStateException.class, () -> new PaginationDefaults(dataValidator, 1, 0));
+        assertThrows(
+                IllegalStateException.class, () -> new PaginationDefaults(dataValidator, 1, 101));
+        assertThrows(
+                IllegalStateException.class,
+                () -> new PaginationDefaults(dataValidator, Integer.MAX_VALUE, 2));
     }
 
     @Test

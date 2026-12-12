@@ -85,7 +85,7 @@ class MessageListTest extends TestcontainersConfig {
                 .andExpect(jsonPath("$.data[1].senderId").value(caller.getId().toString()))
                 .andExpect(jsonPath("$.data[2].id").value(third.getId().toString()))
                 .andExpect(jsonPath("$.meta.page").value(1))
-                .andExpect(jsonPath("$.meta.size").value(20))
+                .andExpect(jsonPath("$.meta.size").value(10))
                 .andExpect(jsonPath("$.meta.total").value(3));
     }
 

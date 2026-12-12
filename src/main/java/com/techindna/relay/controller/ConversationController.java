@@ -33,8 +33,8 @@ public class ConversationController {
             @PathVariable UUID userId,
             @RequestParam(required = false) String search,
             @RequestParam(defaultValue = "desc") String order,
-            @RequestParam(defaultValue = "1") int page,
-            @RequestParam(defaultValue = "20") int size,
+            @RequestParam(defaultValue = "${app.pagination.default-page}") int page,
+            @RequestParam(defaultValue = "${app.pagination.default-size}") int size,
             Authentication authentication,
             HttpServletRequest request) {
         return conversationService.listConversations(
@@ -48,8 +48,8 @@ public class ConversationController {
             @PathVariable UUID userId,
             @PathVariable UUID conversationId,
             @RequestParam(defaultValue = "asc") String order,
-            @RequestParam(defaultValue = "1") int page,
-            @RequestParam(defaultValue = "20") int size,
+            @RequestParam(defaultValue = "${app.pagination.default-page}") int page,
+            @RequestParam(defaultValue = "${app.pagination.default-size}") int size,
             Authentication authentication,
             HttpServletRequest request) {
         return conversationService.listConversationMessages(

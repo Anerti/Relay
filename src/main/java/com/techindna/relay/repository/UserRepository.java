@@ -25,7 +25,6 @@ public interface UserRepository extends JpaRepository<JUser, UUID> {
               AND (LOCATE(:search, LOWER(u.username)) > 0
                    OR LOCATE(:search, LOWER(u.firstName)) > 0
                    OR LOCATE(:search, LOWER(u.lastName)) > 0
-                   OR LOCATE(:search, LOWER(u.email)) > 0
                    OR :search IS NULL)
             """)
     Page<JUser> findByRoleAndSearch(

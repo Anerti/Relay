@@ -8,13 +8,12 @@ import static com.techindna.relay.mcp.ToolSupport.SIZE;
 import static com.techindna.relay.mcp.ToolSupport.accountOf;
 import static com.techindna.relay.mcp.ToolSupport.call;
 import static com.techindna.relay.mcp.ToolSupport.caller;
-import static com.techindna.relay.mcp.ToolSupport.pageOf;
 import static com.techindna.relay.mcp.ToolSupport.request;
-import static com.techindna.relay.mcp.ToolSupport.sizeOf;
 
 import com.techindna.relay.dto.PageResponse;
 import com.techindna.relay.dto.UpdateUserInput;
 import com.techindna.relay.entity.User;
+import com.techindna.relay.entity.UserListItem;
 import com.techindna.relay.service.UserService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.ai.tool.annotation.Tool;
@@ -26,22 +25,25 @@ import org.springframework.stereotype.Component;
 public class UserTools {
 
     private final UserService userService;
+    private final PaginationDefaults paginationDefaults;
 
-    @Tool(
-            description =
-                    "List Relay accounts of one role, sorted by creation date. Superusers only.")
-    public PageResponse<User> listUsers(
+    @Tool(description = "List Relay accounts of one role, sorted by creation date.")
+    public PageResponse<UserListItem> listUsers(
             @ToolParam(
                             required = false,
-                            description =
-                                    "Text searched in username, first name, last name and email")
+                            description = "Text searched in username, first name and last name")
                     String search,
             @ToolParam(required = false, description = "guest (default) or superuser") String role,
             @ToolParam(required = false, description = OLDEST_FIRST) String order,
             @ToolParam(required = false, description = PAGE) Integer page,
             @ToolParam(required = false, description = SIZE) Integer size) {
         return call(() ->
-                userService.listUsers(search, order, role, pageOf(page), sizeOf(size), caller()));
+                userService.listUsers(
+                        search,
+                        order,
+                        role,
+                        paginationDefaults.pageOf(page),
+                        paginationDefaults.sizeOf(size)));
     }
 
     @Tool(

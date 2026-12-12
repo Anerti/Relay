@@ -24,8 +24,8 @@ final class ToolSupport {
     static final String OWN_ACCOUNT =
             "UUID of the caller's own account; leave it out, another account is rejected";
     static final String HOST = "Id of the host, from listHosts";
-    static final String PAGE = "Page number starting at 1, default 1";
-    static final String SIZE = "Items per page, 1 to 100, default 20";
+    static final String PAGE = "Page number starting at 1; default is configurable";
+    static final String SIZE = "Items per page, 1 to 100; default is configurable";
     static final String OLDEST_FIRST = "asc (default, oldest first) or desc";
     static final String NEWEST_FIRST = "desc (default, newest first) or asc";
 
@@ -33,8 +33,6 @@ final class ToolSupport {
 
     private static final String FAILED = "Something went wrong, please try again later";
     private static final String INVALID_PARAMETER = "Invalid parameter: ";
-    private static final int FIRST_PAGE = 1;
-    private static final int PAGE_SIZE = 20;
 
     static <T> T call(Supplier<T> action) {
         try {
@@ -67,14 +65,6 @@ final class ToolSupport {
         } catch (IllegalArgumentException e) {
             throw new BadRequestException(INVALID_PARAMETER + field);
         }
-    }
-
-    static int pageOf(Integer page) {
-        return page == null ? FIRST_PAGE : page;
-    }
-
-    static int sizeOf(Integer size) {
-        return size == null ? PAGE_SIZE : size;
     }
 
     static Authentication caller() {

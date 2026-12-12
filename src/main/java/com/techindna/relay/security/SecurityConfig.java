@@ -64,7 +64,7 @@ public class SecurityConfig {
                                 .requestMatchers(HttpMethod.POST, "/auth/change-email")
                                 .authenticated()
                                 .requestMatchers(HttpMethod.GET, "/users")
-                                .hasRole("SUPERUSER")
+                                .authenticated()
                                 .requestMatchers(HttpMethod.GET, "/users/*")
                                 .authenticated()
                                 .requestMatchers(HttpMethod.PATCH, "/users/*")

@@ -90,7 +90,7 @@ class EventLogListTest extends TestcontainersConfig {
                                 .value("[LOGIN FAILED]: invalid credentials"))
                 .andExpect(jsonPath("$.data[0].createdAt").value(stored.getCreatedAt().toString()))
                 .andExpect(jsonPath("$.meta.page").value(1))
-                .andExpect(jsonPath("$.meta.size").value(20))
+                .andExpect(jsonPath("$.meta.size").value(10))
                 .andExpect(jsonPath("$.meta.total").value(2));
 
         assertReadEventOnCallerHost(user, 3);

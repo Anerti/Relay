@@ -4,6 +4,7 @@ import com.techindna.relay.dto.Meta;
 import com.techindna.relay.dto.PageResponse;
 import com.techindna.relay.dto.RegisterInput;
 import com.techindna.relay.entity.User;
+import com.techindna.relay.entity.UserListItem;
 import com.techindna.relay.repository.model.JUser;
 import com.techindna.relay.validator.DataValidator;
 import java.util.List;
@@ -43,8 +44,20 @@ public class UserMapper {
                 user.getUpdatedAt());
     }
 
-    public PageResponse<User> toPageResponse(Page<JUser> users, int page, int size) {
-        List<User> data = users.getContent().stream().map(this::toDomain).toList();
+    public PageResponse<UserListItem> toPageResponse(Page<JUser> users, int page, int size) {
+        List<UserListItem> data =
+                users.getContent().stream()
+                        .map(user ->
+                                new UserListItem(
+                                        user.getId(),
+                                        user.getUsername(),
+                                        user.getFirstName(),
+                                        user.getLastName(),
+                                        user.getRole(),
+                                        user.getStatus(),
+                                        user.getCreatedAt(),
+                                        user.getUpdatedAt()))
+                        .toList();
 
         return new PageResponse<>(
                 data.isEmpty() ? null : data, new Meta(page, size, users.getTotalElements()));

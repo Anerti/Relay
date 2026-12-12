@@ -76,7 +76,7 @@ class HostListTest extends TestcontainersConfig {
                 .andExpect(jsonPath("$.data[0].lastSeenAt").value(NOW.toString()))
                 .andExpect(jsonPath("$.data[0].updatedAt").value(nullValue()))
                 .andExpect(jsonPath("$.meta.page").value(1))
-                .andExpect(jsonPath("$.meta.size").value(20))
+                .andExpect(jsonPath("$.meta.size").value(10))
                 .andExpect(jsonPath("$.meta.total").value(2));
     }
 
