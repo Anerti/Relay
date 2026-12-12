@@ -3,6 +3,7 @@ package com.techindna.relay.controller;
 import com.techindna.relay.dto.PageResponse;
 import com.techindna.relay.dto.UpdateUserInput;
 import com.techindna.relay.entity.User;
+import com.techindna.relay.entity.UserListItem;
 import com.techindna.relay.service.UserService;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.UUID;
@@ -28,7 +29,7 @@ public class UserController {
     private final UserService userService;
 
     @GetMapping
-    public PageResponse<User> listUsers(
+    public PageResponse<UserListItem> listUsers(
             @RequestParam(required = false) String search,
             @RequestParam(defaultValue = "asc") String order,
             @RequestParam(defaultValue = "guest") String role,

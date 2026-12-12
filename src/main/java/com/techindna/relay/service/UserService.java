@@ -3,6 +3,7 @@ package com.techindna.relay.service;
 import com.techindna.relay.dto.PageResponse;
 import com.techindna.relay.dto.UpdateUserInput;
 import com.techindna.relay.entity.User;
+import com.techindna.relay.entity.UserListItem;
 import com.techindna.relay.entity.enums.EventLogSeverity;
 import com.techindna.relay.entity.enums.UserRole;
 import com.techindna.relay.exception.http.ConflictException;
@@ -133,7 +134,7 @@ public class UserService {
     }
 
     @Transactional(readOnly = true)
-    public PageResponse<User> listUsers(
+    public PageResponse<UserListItem> listUsers(
             String search, String order, String role, int page, int size) {
         dataValidator.validateSearchString(search);
         dataValidator.validatePagination(page, size);

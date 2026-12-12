@@ -61,7 +61,7 @@ class UserListTest extends TestcontainersConfig {
                 .andExpect(jsonPath("$.data[0].id").value(jane.getId().toString()))
                 .andExpect(jsonPath("$.data[0].firstName").value("Jane"))
                 .andExpect(jsonPath("$.data[0].lastName").value("Doe"))
-                .andExpect(jsonPath("$.data[0].email").value("jane@example.com"))
+                .andExpect(jsonPath("$.data[0]", not(hasKey("email"))))
                 .andExpect(jsonPath("$.data[0].role").value("guest"))
                 .andExpect(jsonPath("$.data[0].userStatus").value("active"))
                 .andExpect(jsonPath("$.data[0].createdAt").isNotEmpty())
@@ -119,7 +119,7 @@ class UserListTest extends TestcontainersConfig {
     }
 
     @Test
-    void searchMatchesNamesAndEmail() throws Exception {
+    void searchMatchesNames() throws Exception {
         JUser admin = createUser("admin", UserRole.SUPERUSER);
         createUser("jane", UserRole.GUEST);
         createUser("john", UserRole.GUEST);
@@ -128,8 +128,17 @@ class UserListTest extends TestcontainersConfig {
                 .andExpect(jsonPath("$.data[*].username", contains("jane", "john")));
         listUsers("/users?search=Jane", admin)
                 .andExpect(jsonPath("$.data[*].username", contains("jane")));
-        listUsers("/users?search=john@example", admin)
-                .andExpect(jsonPath("$.data[*].username", contains("john")));
+    }
+
+    @Test
+    void searchDoesNotMatchEmail() throws Exception {
+        JUser admin = createUser("admin", UserRole.SUPERUSER);
+        createUser("jane", UserRole.GUEST);
+
+        listUsers("/users?search=jane@example", admin)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data").value(nullValue()))
+                .andExpect(jsonPath("$.meta.total").value(0));
     }
 
     @Test
@@ -258,7 +267,8 @@ class UserListTest extends TestcontainersConfig {
 
         listUsers("/users", guest)
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data[0].username").value("jane"));
+                .andExpect(jsonPath("$.data[0].username").value("jane"))
+                .andExpect(jsonPath("$.data[0]", not(hasKey("email"))));
     }
 
     @Test

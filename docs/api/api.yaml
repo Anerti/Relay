@@ -1269,7 +1269,7 @@ paths:
             maxLength: 100
             pattern: '^[0-9a-zA-Z.@_\- éèê]*$'
           description: >-
-            Optional filter by username, first name, last name, or email (partial,
+            Optional filter by username, first name, or last name (partial,
             case-insensitive match; `_` and `.` match literally). Only letters, digits,
             dot, @, underscore, hyphen, space, and éèê are accepted.
         - name: order
@@ -1324,7 +1324,7 @@ paths:
                     nullable: true
                     description: The page's users, or `null` when no account matches
                     items:
-                      $ref: '#/components/schemas/User'
+                      $ref: '#/components/schemas/UserListItem'
                   meta:
                     $ref: '#/components/schemas/Meta'
         '401':
@@ -1795,7 +1795,7 @@ paths:
           in: query
           schema:
             type: integer
-            default: 20
+            default: 10
             minimum: 1
             maximum: 100
           description: Page size
@@ -2412,7 +2412,7 @@ paths:
           in: query
           schema:
             type: integer
-            default: 20
+            default: 10
             minimum: 1
             maximum: 100
           description: Page size
@@ -2810,7 +2810,7 @@ paths:
           in: query
           schema:
             type: integer
-            default: 20
+            default: 10
             minimum: 1
             maximum: 100
           description: Page size
@@ -3379,7 +3379,7 @@ paths:
           in: query
           schema:
             type: integer
-            default: 20
+            default: 10
             minimum: 1
             maximum: 100
           description: Page size
@@ -3721,7 +3721,7 @@ paths:
           in: query
           schema:
             type: integer
-            default: 20
+            default: 10
             minimum: 1
             maximum: 100
           description: Page size
@@ -4351,6 +4351,34 @@ components:
           updatedAt: null
 
     # ── Read model ──
+    UserListItem:
+      type: object
+      required: [id, username, firstName, lastName, role, userStatus, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        username:
+          type: string
+          maxLength: 50
+        firstName:
+          type: string
+          maxLength: 100
+        lastName:
+          type: string
+          maxLength: 100
+        role:
+          $ref: '#/components/schemas/UserRole'
+        userStatus:
+          $ref: '#/components/schemas/UserStatus'
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+          nullable: true
+
     User:
       type: object
       required: [id, username, firstName, lastName, email, role, userStatus, createdAt]

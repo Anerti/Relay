@@ -13,6 +13,7 @@ import static com.techindna.relay.mcp.ToolSupport.request;
 import com.techindna.relay.dto.PageResponse;
 import com.techindna.relay.dto.UpdateUserInput;
 import com.techindna.relay.entity.User;
+import com.techindna.relay.entity.UserListItem;
 import com.techindna.relay.service.UserService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.ai.tool.annotation.Tool;
@@ -27,11 +28,10 @@ public class UserTools {
     private final PaginationDefaults paginationDefaults;
 
     @Tool(description = "List Relay accounts of one role, sorted by creation date.")
-    public PageResponse<User> listUsers(
+    public PageResponse<UserListItem> listUsers(
             @ToolParam(
                             required = false,
-                            description =
-                                    "Text searched in username, first name, last name and email")
+                            description = "Text searched in username, first name and last name")
                     String search,
             @ToolParam(required = false, description = "guest (default) or superuser") String role,
             @ToolParam(required = false, description = OLDEST_FIRST) String order,
