@@ -76,4 +76,15 @@ public class ConversationController {
             HttpServletRequest request) {
         conversationService.deleteConversation(conversationId, authentication, request);
     }
+
+    @DeleteMapping("/conversations/{conversationId}/messages/{messageId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deleteConversationMessage(
+            @PathVariable UUID conversationId,
+            @PathVariable UUID messageId,
+            Authentication authentication,
+            HttpServletRequest request) {
+        conversationService.deleteConversationMessage(
+                conversationId, messageId, authentication, request);
+    }
 }

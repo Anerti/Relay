@@ -14,6 +14,8 @@ public interface ConversationRepository extends JpaRepository<JConversation, UUI
 
     Optional<JConversation> findByIdAndUserId(UUID id, UUID userId);
 
+    boolean existsByIdAndUserId(UUID id, UUID userId);
+
     @Modifying
     @Query("DELETE FROM JConversation c WHERE c.id = :id AND c.user.id = :userId")
     int deleteByIdAndUserId(@Param("id") UUID id, @Param("userId") UUID userId);

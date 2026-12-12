@@ -3306,10 +3306,12 @@ paths:
       operationId: deleteConversationMessage
       summary: Delete a message from a conversation
       description: >-
-        Soft-deletes an conversation message (human prompt or AI reply) in a conversation the
+        Soft-deletes a conversation message (human prompt or AI reply) in a conversation the
         caller owns: the row is kept with deletedAt set, and the conversation message is no
         longer returned or sent to the LLM as context. Returns 404 under the same
-        conditions as PATCH. This endpoint requires authentication.
+        conditions as PATCH. A successful deletion records an INFO event on the caller's host.
+        The AI agent and MCP clients can call it as the
+        deleteConversationMessage tool. This endpoint requires authentication.
       tags: [Conversations]
       security:
         - bearerAuth: []
@@ -3318,6 +3320,25 @@ paths:
           $ref: '#/components/responses/TooManyRequests'
         '204':
           description: Conversation message deleted
+        '400':
+          description: conversationId or messageId is not a valid UUID
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+              examples:
+                invalidConversationId:
+                  value:
+                    status: 400
+                    error: BAD REQUEST
+                    message: 'Invalid parameter: conversationId'
+                    timestamp: 2026-07-20T15:00:00Z
+                invalidMessageId:
+                  value:
+                    status: 400
+                    error: BAD REQUEST
+                    message: 'Invalid parameter: messageId'
+                    timestamp: 2026-07-20T15:00:00Z
         '401':
           $ref: '#/components/responses/Unauthorized'
         '404':
@@ -4018,7 +4039,7 @@ paths:
         operations, except createConversation, deleteUser and the Auth and MFA operations:
         listUsers, getUser, updateUser, listHosts, updateHostStatus, listEventLogs,
         getEventLog, listMessages, sendMessage, deleteMessage, listConversations,
-        listConversationMessages and deleteConversation. Each
+        listConversationMessages, deleteConversation and deleteConversationMessage. Each
         tool runs its operation as the caller, with the
         same validation, access rules and event logs, recorded on the MCP client's host
         and user agent. userId is optional on the account tools and means the caller when

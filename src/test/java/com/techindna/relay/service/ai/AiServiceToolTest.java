@@ -41,7 +41,8 @@ class AiServiceToolTest extends TestcontainersConfig {
                         "deleteMessage",
                         "listConversations",
                         "listConversationMessages",
-                        "deleteConversation");
+                        "deleteConversation",
+                        "deleteConversationMessage");
     }
 
     @Test
