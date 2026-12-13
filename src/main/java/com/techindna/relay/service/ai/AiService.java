@@ -8,6 +8,7 @@ import static com.techindna.relay.service.ai.AiSystemPrompt.SUMMARY_PROMPT;
 import static com.techindna.relay.service.ai.AiSystemPrompt.TITLE_PROMPT;
 
 import com.techindna.relay.exception.http.InternalServerErrorException;
+import com.techindna.relay.service.dto.Turn;
 import java.util.List;
 import java.util.Objects;
 import java.util.regex.Pattern;

@@ -44,18 +44,24 @@ public class ConversationController {
     }
 
     @GetMapping(
-            value = "/users/{userId}/conversations/{conversationId}",
+            value = "/conversations/{conversationId}",
             produces = MediaType.APPLICATION_JSON_VALUE)
     public PageResponse<ConversationMessage> listConversationMessages(
-            @PathVariable UUID userId,
             @PathVariable UUID conversationId,
+            @RequestParam(required = false) UUID userId,
             @RequestParam(defaultValue = "asc") String order,
             @RequestParam(defaultValue = "${app.pagination.default-page}") int page,
             @RequestParam(defaultValue = "${app.pagination.default-size}") int size,
             Authentication authentication,
             HttpServletRequest request) {
         return conversationService.listConversationMessages(
-                userId, conversationId, order, page, size, authentication, request);
+                userId == null ? UUID.fromString(authentication.getName()) : userId,
+                conversationId,
+                order,
+                page,
+                size,
+                authentication,
+                request);
     }
 
     @PostMapping(

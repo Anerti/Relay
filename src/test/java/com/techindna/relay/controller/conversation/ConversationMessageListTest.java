@@ -250,6 +250,17 @@ class ConversationMessageListTest extends TestcontainersConfig {
     }
 
     @Test
+    void missingUserIdReadsTheCallersConversation() throws Exception {
+        JUser caller = createUser("jdoe", UserRole.GUEST, true);
+        JConversation conversation = createConversation(caller);
+        JConversationMessage prompt = createMessage(conversation, MessageIssuer.HUMAN, PROMPT);
+
+        perform(get("/conversations/{conversationId}", conversation.getId()), tokenFor(caller))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[*].id").value(contains(prompt.getId().toString())));
+    }
+
+    @Test
     void superuserReadsOwnConversation() throws Exception {
         JUser caller = createUser("admin", UserRole.SUPERUSER, true);
         JConversation conversation = createConversation(caller);
@@ -341,10 +352,7 @@ class ConversationMessageListTest extends TestcontainersConfig {
         JConversation conversation = createConversation(caller);
 
         perform(
-                        get(
-                                "/users/{userId}/conversations/{conversationId}",
-                                caller.getId(),
-                                conversation.getId()),
+                        get("/conversations/{conversationId}", conversation.getId()),
                         jwtTokenProvider.generateToken(caller.getId().toString(), null, CLIENT_IP))
                 .andExpect(status().isForbidden())
                 .andExpect(
@@ -429,12 +437,7 @@ class ConversationMessageListTest extends TestcontainersConfig {
     void unknownConversationIsNotFound() throws Exception {
         JUser caller = createUser("jdoe", UserRole.GUEST, true);
 
-        perform(
-                        get(
-                                "/users/{userId}/conversations/{conversationId}",
-                                caller.getId(),
-                                UUID.randomUUID()),
-                        tokenFor(caller))
+        perform(get("/conversations/{conversationId}", UUID.randomUUID()), tokenFor(caller))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.message").value(CONVERSATION_NOT_FOUND));
 
@@ -449,12 +452,7 @@ class ConversationMessageListTest extends TestcontainersConfig {
         conversationRepository.delete(conversation);
         userRepository.delete(caller);
 
-        perform(
-                        get(
-                                "/users/{userId}/conversations/{conversationId}",
-                                caller.getId(),
-                                conversation.getId()),
-                        token)
+        perform(get("/conversations/{conversationId}", conversation.getId()), token)
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.message").value("User not found"));
 
@@ -465,7 +463,7 @@ class ConversationMessageListTest extends TestcontainersConfig {
     void malformedConversationIdIsBadRequest() throws Exception {
         JUser caller = createUser("jdoe", UserRole.GUEST, true);
 
-        perform(get("/users/{userId}/conversations/not-a-uuid", caller.getId()), tokenFor(caller))
+        perform(get("/conversations/not-a-uuid"), tokenFor(caller))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value("Invalid parameter: conversationId"));
 
@@ -507,12 +505,7 @@ class ConversationMessageListTest extends TestcontainersConfig {
     void paginationIsRejectedBeforeTheConversationIsLookedUp() throws Exception {
         JUser caller = createUser("jdoe", UserRole.GUEST, true);
 
-        perform(
-                        get(
-                                "/users/{userId}/conversations/{conversationId}?page=0",
-                                caller.getId(),
-                                UUID.randomUUID()),
-                        tokenFor(caller))
+        perform(get("/conversations/{conversationId}?page=0", UUID.randomUUID()), tokenFor(caller))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value("Invalid pagination parameters"));
 
@@ -525,10 +518,7 @@ class ConversationMessageListTest extends TestcontainersConfig {
         JConversation conversation = createConversation(caller);
 
         perform(
-                        get(
-                                        "/users/{userId}/conversations/{conversationId}",
-                                        caller.getId(),
-                                        conversation.getId())
+                        get("/conversations/{conversationId}", conversation.getId())
                                 .accept(MediaType.TEXT_PLAIN),
                         tokenFor(caller))
                 .andExpect(status().isNotAcceptable())
@@ -558,10 +548,7 @@ class ConversationMessageListTest extends TestcontainersConfig {
         JConversation conversation = createConversation(caller);
 
         perform(
-                        get(
-                                "/users/{userId}/conversations/{conversationId}",
-                                caller.getId(),
-                                conversation.getId()),
+                        get("/conversations/{conversationId}", conversation.getId()),
                         jwtTokenProvider.generateToken(
                                 caller.getId().toString(), "GUEST", "198.51.100.1"))
                 .andExpect(status().isForbidden())
@@ -577,12 +564,7 @@ class ConversationMessageListTest extends TestcontainersConfig {
         JUser caller = createUser("jdoe", UserRole.GUEST, true);
         JConversation conversation = createConversation(caller);
 
-        perform(
-                        put(
-                                "/users/{userId}/conversations/{conversationId}",
-                                caller.getId(),
-                                conversation.getId()),
-                        tokenFor(caller))
+        perform(put("/conversations/{conversationId}", conversation.getId()), tokenFor(caller))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.message").value("Insufficient privileges."));
 
@@ -600,12 +582,7 @@ class ConversationMessageListTest extends TestcontainersConfig {
     }
 
     private void assertUnauthorized(String token) throws Exception {
-        perform(
-                        get(
-                                "/users/{userId}/conversations/{conversationId}",
-                                UUID.randomUUID(),
-                                UUID.randomUUID()),
-                        token)
+        perform(get("/conversations/{conversationId}", UUID.randomUUID()), token)
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.message").value("Authentication required."));
 
@@ -667,7 +644,12 @@ class ConversationMessageListTest extends TestcontainersConfig {
             String userId, JConversation conversation, String query, JUser caller)
             throws Exception {
         return perform(
-                get("/users/" + userId + "/conversations/" + conversation.getId() + query),
+                get(
+                        "/conversations/"
+                                + conversation.getId()
+                                + "?userId="
+                                + userId
+                                + query.replaceFirst("^\\?", "&")),
                 tokenFor(caller));
     }
 

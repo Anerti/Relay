@@ -97,7 +97,7 @@ public class SecurityConfig {
                                 .authenticated()
                                 .requestMatchers(HttpMethod.GET, "/users/*/conversations")
                                 .authenticated()
-                                .requestMatchers(HttpMethod.GET, "/users/*/conversations/*")
+                                .requestMatchers(HttpMethod.GET, "/conversations/*")
                                 .authenticated()
                                 .requestMatchers("/mcp")
                                 .authenticated()

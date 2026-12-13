@@ -18,7 +18,8 @@ import com.techindna.relay.repository.model.JHost;
 import com.techindna.relay.repository.model.JUser;
 import com.techindna.relay.security.RBACRules;
 import com.techindna.relay.service.ai.AiService;
-import com.techindna.relay.service.ai.Turn;
+import com.techindna.relay.service.dto.AuthorizedAccount;
+import com.techindna.relay.service.dto.Turn;
 import com.techindna.relay.service.enums.Issuer;
 import com.techindna.relay.service.event.HostEventService;
 import com.techindna.relay.service.mapper.ConversationMapper;
@@ -61,8 +62,6 @@ public class ConversationService {
     private final AiService aiService;
     private final HostEventService hostEventService;
     private final TransactionTemplate transactionTemplate;
-
-    private record AuthorizedAccount(JUser caller, JUser user) {}
 
     @Transactional(noRollbackFor = ForbiddenException.class)
     public PageResponse<Conversation> listConversations(

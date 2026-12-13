@@ -602,12 +602,12 @@ class ConversationListTest extends TestcontainersConfig {
     }
 
     @Test
-    void trailingSlashIsNotFound() throws Exception {
+    void trailingSlashIsForbidden() throws Exception {
         JUser caller = createUser("jdoe", UserRole.GUEST, true);
 
         perform(get("/users/{userId}/conversations/", caller.getId()), tokenFor(caller))
-                .andExpect(status().isNotFound())
-                .andExpect(jsonPath("$.message").value("Resource not found"));
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.message").value("Insufficient privileges."));
     }
 
     private void assertBadPagination(String query) throws Exception {
