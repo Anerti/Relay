@@ -1,6 +1,8 @@
 package com.techindna.relay.controller.conversation;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -30,6 +32,8 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
@@ -48,7 +52,7 @@ class ConversationRenameTest extends TestcontainersConfig {
 
     @Autowired private UserRepository userRepository;
 
-    @Autowired private ConversationRepository conversationRepository;
+    @MockitoSpyBean private ConversationRepository conversationRepository;
 
     @Autowired private HostRepository hostRepository;
 
@@ -183,6 +187,19 @@ class ConversationRenameTest extends TestcontainersConfig {
                 .andExpect(jsonPath("$.message").value(CONVERSATION_NOT_FOUND));
 
         assertNothingRecorded();
+    }
+
+    @Test
+    void conversationDeletedDuringRenameIsNotFound() throws Exception {
+        JUser caller = createUser("jdoe", UserRole.GUEST);
+        JConversation conversation = createConversation(caller);
+        doThrow(
+                        new ObjectOptimisticLockingFailureException(
+                                JConversation.class, conversation.getId()))
+                .when(conversationRepository)
+                .saveAndFlush(any());
+
+        assertNotFound(conversation, tokenFor(caller), CONVERSATION_NOT_FOUND);
     }
 
     @Test

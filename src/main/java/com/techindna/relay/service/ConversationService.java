@@ -32,6 +32,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.security.core.Authentication;
@@ -176,7 +177,11 @@ public class ConversationService {
 
         conversation.setTitle(input.title());
         conversation.setUpdatedAt(Instant.now().truncatedTo(ChronoUnit.MICROS));
-        conversationRepository.saveAndFlush(conversation);
+        try {
+            conversationRepository.saveAndFlush(conversation);
+        } catch (OptimisticLockingFailureException e) {
+            throw new NotFoundException(CONVERSATION_NOT_FOUND);
+        }
 
         hostEventService.logEvent(
                 host,
