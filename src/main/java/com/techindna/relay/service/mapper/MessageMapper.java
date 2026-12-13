@@ -1,7 +1,7 @@
 package com.techindna.relay.service.mapper;
 
-import com.techindna.relay.dto.Meta;
-import com.techindna.relay.dto.PageResponse;
+import com.techindna.relay.controller.dto.Meta;
+import com.techindna.relay.controller.dto.PageResponse;
 import com.techindna.relay.entity.Message;
 import com.techindna.relay.repository.model.JMessage;
 import java.util.List;

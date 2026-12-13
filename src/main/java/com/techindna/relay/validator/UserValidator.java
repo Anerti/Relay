@@ -1,6 +1,6 @@
 package com.techindna.relay.validator;
 
-import com.techindna.relay.dto.UpdateUserInput;
+import com.techindna.relay.controller.dto.UpdateUserInput;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 

@@ -46,7 +46,7 @@ Tests get Postgres, Redis, a Mailpit SMTP server, a stub GeoIP server, a stub LL
 | Package | Holds |
 |---|---|
 | `controller` | REST controllers |
-| `dto` | Request and response bodies named after their spec schemas (`RegisterInput`, `MessageBody`) |
+| `controller/dto` | Request and response bodies named after their spec schemas (`RegisterInput`, `MessageBody`) |
 | `entity` | Domain records returned by the API (`User`) and enums; `entity/email` holds `EmailDetails`, `EmailTemplate` and the template models (`VerificationEmail`, `PasswordChangeEmail`, `EmailChangeEmail`, `AccountDeletionEmail`, `AccountLockedEmail`, `ClientDetails`), which `EmailService` exposes to Thymeleaf as `mail` (`${mail.firstName}`, `${mail.client.geoIp?.country}`) |
 | `service` | Business logic and transactions: `UserService`, `HostService`, `EventLogService`, `MessageService`, `ConversationService`, `auth`, `mail`, `redis`, `mapper`, `event` (`HostEventService`: hosts and event logs), `event/auth` (emails sent by auth flows), `ai` (`AiService`: LLM replies and titles), `enums` |
 | `repository` | Repositories |

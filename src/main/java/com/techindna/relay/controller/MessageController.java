@@ -1,7 +1,7 @@
 package com.techindna.relay.controller;
 
-import com.techindna.relay.dto.PageResponse;
-import com.techindna.relay.dto.SendMessageInput;
+import com.techindna.relay.controller.dto.PageResponse;
+import com.techindna.relay.controller.dto.SendMessageInput;
 import com.techindna.relay.entity.Message;
 import com.techindna.relay.service.MessageService;
 import jakarta.servlet.http.HttpServletRequest;

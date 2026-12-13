@@ -1,8 +1,8 @@
 package com.techindna.relay.service;
 
 import com.techindna.relay.config.ClientDataConfig;
-import com.techindna.relay.dto.PageResponse;
-import com.techindna.relay.dto.UpdateHostInput;
+import com.techindna.relay.controller.dto.PageResponse;
+import com.techindna.relay.controller.dto.UpdateHostInput;
 import com.techindna.relay.entity.Host;
 import com.techindna.relay.entity.enums.EventLogSeverity;
 import com.techindna.relay.entity.enums.HostStatus;

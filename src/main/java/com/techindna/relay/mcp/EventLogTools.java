@@ -11,7 +11,7 @@ import static com.techindna.relay.mcp.ToolSupport.caller;
 import static com.techindna.relay.mcp.ToolSupport.request;
 import static com.techindna.relay.mcp.ToolSupport.uuidOf;
 
-import com.techindna.relay.dto.PageResponse;
+import com.techindna.relay.controller.dto.PageResponse;
 import com.techindna.relay.entity.EventLog;
 import com.techindna.relay.entity.EventLogDetails;
 import com.techindna.relay.service.EventLogService;

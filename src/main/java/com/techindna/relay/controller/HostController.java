@@ -1,7 +1,7 @@
 package com.techindna.relay.controller;
 
-import com.techindna.relay.dto.PageResponse;
-import com.techindna.relay.dto.UpdateHostInput;
+import com.techindna.relay.controller.dto.PageResponse;
+import com.techindna.relay.controller.dto.UpdateHostInput;
 import com.techindna.relay.entity.Host;
 import com.techindna.relay.service.HostService;
 import jakarta.servlet.http.HttpServletRequest;

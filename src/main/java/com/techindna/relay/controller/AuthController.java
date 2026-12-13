@@ -1,12 +1,12 @@
 package com.techindna.relay.controller;
 
-import com.techindna.relay.dto.ChangeEmailInput;
-import com.techindna.relay.dto.ChangePasswordInput;
-import com.techindna.relay.dto.LoginInput;
-import com.techindna.relay.dto.MessageBody;
-import com.techindna.relay.dto.RegisterInput;
-import com.techindna.relay.dto.UnlockAccountInput;
-import com.techindna.relay.dto.VerifyRegistrationResponse;
+import com.techindna.relay.controller.dto.ChangeEmailInput;
+import com.techindna.relay.controller.dto.ChangePasswordInput;
+import com.techindna.relay.controller.dto.LoginInput;
+import com.techindna.relay.controller.dto.MessageBody;
+import com.techindna.relay.controller.dto.RegisterInput;
+import com.techindna.relay.controller.dto.UnlockAccountInput;
+import com.techindna.relay.controller.dto.VerifyRegistrationResponse;
 import com.techindna.relay.service.auth.ChangeEmailService;
 import com.techindna.relay.service.auth.ChangePasswordService;
 import com.techindna.relay.service.auth.LoginService;

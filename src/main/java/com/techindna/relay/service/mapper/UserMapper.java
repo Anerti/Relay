@@ -1,8 +1,8 @@
 package com.techindna.relay.service.mapper;
 
-import com.techindna.relay.dto.Meta;
-import com.techindna.relay.dto.PageResponse;
-import com.techindna.relay.dto.RegisterInput;
+import com.techindna.relay.controller.dto.Meta;
+import com.techindna.relay.controller.dto.PageResponse;
+import com.techindna.relay.controller.dto.RegisterInput;
 import com.techindna.relay.entity.User;
 import com.techindna.relay.entity.UserListItem;
 import com.techindna.relay.repository.model.JUser;

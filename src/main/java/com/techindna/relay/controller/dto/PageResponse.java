@@ -1,4 +1,4 @@
-package com.techindna.relay.dto;
+package com.techindna.relay.controller.dto;
 
 import java.util.List;
 

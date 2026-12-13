@@ -1,8 +1,8 @@
 package com.techindna.relay.controller;
 
-import com.techindna.relay.dto.ConversationInput;
-import com.techindna.relay.dto.ConversationMessageInput;
-import com.techindna.relay.dto.PageResponse;
+import com.techindna.relay.controller.dto.ConversationInput;
+import com.techindna.relay.controller.dto.ConversationMessageInput;
+import com.techindna.relay.controller.dto.PageResponse;
 import com.techindna.relay.entity.Conversation;
 import com.techindna.relay.entity.ConversationMessage;
 import com.techindna.relay.service.ConversationService;
