@@ -95,7 +95,7 @@ public class SecurityConfig {
                                 .authenticated()
                                 .requestMatchers(HttpMethod.DELETE, "/conversations/*/messages/*")
                                 .authenticated()
-                                .requestMatchers(HttpMethod.GET, "/users/*/conversations")
+                                .requestMatchers(HttpMethod.GET, "/conversations")
                                 .authenticated()
                                 .requestMatchers(HttpMethod.GET, "/conversations/*")
                                 .authenticated()

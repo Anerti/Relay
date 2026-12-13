@@ -313,9 +313,7 @@ class ConversationListTest extends TestcontainersConfig {
         JUser caller = createUser("jdoe", UserRole.GUEST, true);
 
         perform(
-                        get("/users/{userId}/conversations", caller.getId())
-                                .param("search", "lisbon%")
-                                .param("page", "0"),
+                        get("/conversations").param("search", "lisbon%").param("page", "0"),
                         tokenFor(caller))
                 .andExpect(status().isUnprocessableEntity())
                 .andExpect(
@@ -429,10 +427,21 @@ class ConversationListTest extends TestcontainersConfig {
     }
 
     @Test
-    void flatPathIsForbidden() throws Exception {
+    void missingUserIdListsTheCallersConversations() throws Exception {
         JUser caller = createUser("jdoe", UserRole.GUEST, true);
+        JConversation conversation = createConversation(caller, "Lisbon");
 
         perform(get("/conversations"), tokenFor(caller))
+                .andExpect(status().isOk())
+                .andExpect(
+                        jsonPath("$.data[*].id").value(contains(conversation.getId().toString())));
+    }
+
+    @Test
+    void oldPathIsForbidden() throws Exception {
+        JUser caller = createUser("jdoe", UserRole.GUEST, true);
+
+        perform(get("/users/{userId}/conversations", caller.getId()), tokenFor(caller))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.message").value("Insufficient privileges."));
 
@@ -444,7 +453,7 @@ class ConversationListTest extends TestcontainersConfig {
         JUser caller = createUser("jdoe", UserRole.GUEST, true);
 
         perform(
-                        get("/users/{userId}/conversations", caller.getId()),
+                        get("/conversations"),
                         jwtTokenProvider.generateToken(caller.getId().toString(), null, CLIENT_IP))
                 .andExpect(status().isForbidden())
                 .andExpect(
@@ -518,7 +527,7 @@ class ConversationListTest extends TestcontainersConfig {
         String token = tokenFor(caller);
         userRepository.delete(caller);
 
-        perform(get("/users/{userId}/conversations", caller.getId()), token)
+        perform(get("/conversations"), token)
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.message").value("User not found"));
 
@@ -560,10 +569,7 @@ class ConversationListTest extends TestcontainersConfig {
     void acceptWithoutJsonIsNotAcceptable() throws Exception {
         JUser caller = createUser("jdoe", UserRole.GUEST, true);
 
-        perform(
-                        get("/users/{userId}/conversations", caller.getId())
-                                .accept(MediaType.TEXT_PLAIN),
-                        tokenFor(caller))
+        perform(get("/conversations").accept(MediaType.TEXT_PLAIN), tokenFor(caller))
                 .andExpect(status().isNotAcceptable())
                 .andExpect(jsonPath("$.message").value("Not acceptable."));
 
@@ -590,7 +596,7 @@ class ConversationListTest extends TestcontainersConfig {
         JUser caller = createUser("jdoe", UserRole.GUEST, true);
 
         perform(
-                        get("/users/{userId}/conversations", caller.getId()),
+                        get("/conversations"),
                         jwtTokenProvider.generateToken(
                                 caller.getId().toString(), "GUEST", "198.51.100.1"))
                 .andExpect(status().isForbidden())
@@ -602,12 +608,12 @@ class ConversationListTest extends TestcontainersConfig {
     }
 
     @Test
-    void trailingSlashIsForbidden() throws Exception {
+    void trailingSlashIsNotFound() throws Exception {
         JUser caller = createUser("jdoe", UserRole.GUEST, true);
 
-        perform(get("/users/{userId}/conversations/", caller.getId()), tokenFor(caller))
-                .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.message").value("Insufficient privileges."));
+        perform(get("/conversations/"), tokenFor(caller))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.message").value("Resource not found"));
     }
 
     private void assertBadPagination(String query) throws Exception {
@@ -621,7 +627,7 @@ class ConversationListTest extends TestcontainersConfig {
     }
 
     private void assertUnauthorized(String token) throws Exception {
-        perform(get("/users/{userId}/conversations", UUID.randomUUID()), token)
+        perform(get("/conversations"), token)
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.message").value("Authentication required."));
 
@@ -671,13 +677,15 @@ class ConversationListTest extends TestcontainersConfig {
 
     private ResultActions listConversations(String userId, String query, JUser caller)
             throws Exception {
-        return perform(get("/users/" + userId + "/conversations" + query), tokenFor(caller));
+        return perform(
+                get("/conversations?userId=" + userId + query.replaceFirst("^\\?", "&")),
+                tokenFor(caller));
     }
 
     private ResultActions listConversationsSearching(String userId, String search, JUser caller)
             throws Exception {
         return perform(
-                get("/users/" + userId + "/conversations").param("search", search),
+                get("/conversations").param("userId", userId).param("search", search),
                 tokenFor(caller));
     }
 

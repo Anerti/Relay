@@ -97,7 +97,7 @@ class ConversationRenameTest extends TestcontainersConfig {
                         .getResponse()
                         .getContentAsString();
 
-        perform(get("/users/{userId}/conversations", caller.getId()), tokenFor(caller))
+        perform(get("/conversations"), tokenFor(caller))
                 .andExpect(status().isOk())
                 .andExpect(
                         jsonPath("$.data[0].updatedAt")
