@@ -28,6 +28,7 @@ import com.techindna.relay.validator.DataValidator;
 import jakarta.servlet.http.HttpServletRequest;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
@@ -266,6 +267,71 @@ public class ConversationService {
                 _ -> save(caller, host, title, input.content(), reply, request));
     }
 
+    public ConversationMessage continueConversation(
+            UUID conversationId,
+            ConversationMessageInput input,
+            Authentication authentication,
+            HttpServletRequest request) {
+        conversationValidator.validatePrompt(input);
+
+        JUser caller =
+                userRepository
+                        .findById(UUID.fromString(authentication.getName()))
+                        .orElseThrow(() -> new NotFoundException(USER_NOT_FOUND));
+
+        conversationRepository
+                .findByIdAndUserId(conversationId, caller.getId())
+                .orElseThrow(() -> new NotFoundException(CONVERSATION_NOT_FOUND));
+
+        JHost host = hostEventService.recordHost(caller, request);
+        assertAllowed(
+                caller, host, "This account is locked and cannot continue conversations.", request);
+
+        List<Turn> history =
+                new ArrayList<>(
+                        conversationMessageRepository
+                                .findByConversationIdAndDeletedAtIsNullOrderByCreatedAtAscIdAsc(
+                                        conversationId)
+                                .stream()
+                                .map(message ->
+                                        new Turn(
+                                                message.getIssuer() == MessageIssuer.AGENT
+                                                        ? Issuer.ASSISTANT
+                                                        : Issuer.USER,
+                                                message.getContent()))
+                                .toList());
+        history.add(new Turn(Issuer.USER, input.content()));
+
+        String reply = aiService.generateReply(history);
+
+        return transactionTemplate.execute(_ -> {
+            JConversation conversation =
+                    conversationRepository
+                            .findByIdAndUserId(conversationId, caller.getId())
+                            .orElseThrow(() -> new NotFoundException(CONVERSATION_NOT_FOUND));
+            JConversationMessage answer = saveExchange(conversation, input.content(), reply);
+            hostEventService.logEvent(
+                    host,
+                    EventLogSeverity.INFO,
+                    "[CONVERSATION]: Prompt sent to conversation " + conversationId,
+                    request);
+            return conversationMessageMapper.toDomain(answer);
+        });
+    }
+
+    private JConversationMessage saveExchange(
+            JConversation conversation, String prompt, String reply) {
+        conversationMessageRepository.saveAndFlush(
+                JConversationMessage.builder().conversation(conversation).content(prompt).build());
+
+        return conversationMessageRepository.saveAndFlush(
+                JConversationMessage.builder()
+                        .conversation(conversation)
+                        .issuer(MessageIssuer.AGENT)
+                        .content(reply)
+                        .build());
+    }
+
     private ConversationMessage save(
             JUser caller,
             JHost host,
@@ -277,16 +343,7 @@ public class ConversationService {
                 conversationRepository.saveAndFlush(
                         JConversation.builder().user(caller).title(title).build());
 
-        conversationMessageRepository.saveAndFlush(
-                JConversationMessage.builder().conversation(conversation).content(prompt).build());
-
-        JConversationMessage answer =
-                conversationMessageRepository.saveAndFlush(
-                        JConversationMessage.builder()
-                                .conversation(conversation)
-                                .issuer(MessageIssuer.AGENT)
-                                .content(reply)
-                                .build());
+        JConversationMessage answer = saveExchange(conversation, prompt, reply);
 
         hostEventService.logEvent(
                 host,

@@ -2995,8 +2995,18 @@ paths:
         AI can call the tools of POST /mcp as the caller, like in POST /conversations.
         If the LLM fails, or hits the tool call limit, nothing is saved in the
         conversation, so the request can be retried as is, but the effects of the tool
-        calls already made are kept. Returns 404 when the conversation does not exist or
-        belongs to another user. This endpoint requires authentication.
+        calls already made are kept. Returns 404 when the caller's own account no longer
+        exists, or when the conversation does not exist or belongs to another user (a
+        superuser's guest included); 404s and validation failures record nothing. A locked
+        caller account, an unverified account, or a caller IP banned for this account is 403
+        before any LLM call and records the host plus a MEDIUM
+        "[CONVERSATION]: Operation failed due to locked account",
+        "[CONVERSATION]: Operation failed due to unverified account" or
+        "[CONVERSATION]: Operation failed due to banned host" event; inactive accounts can
+        still continue. Success records the caller's host and an INFO
+        "[CONVERSATION]: Prompt sent to conversation {conversationId}" event. There is no MCP
+        tool for it, so the agent cannot continue conversations itself. This endpoint
+        requires authentication.
       tags: [Conversations]
       security:
         - bearerAuth: []
@@ -3026,6 +3036,39 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: >-
+            The token is bound to a different IP than the request's, the caller's account is
+            locked or unverified, or the caller's IP is banned for this account
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+              examples:
+                ipMismatch:
+                  value:
+                    status: 403
+                    error: FORBIDDEN
+                    message: Cannot access this resource from the current IP address.
+                    timestamp: 2026-07-20T15:00:00Z
+                accountLocked:
+                  value:
+                    status: 403
+                    error: FORBIDDEN
+                    message: This account is locked and cannot continue conversations.
+                    timestamp: 2026-07-20T15:00:00Z
+                accountUnverified:
+                  value:
+                    status: 403
+                    error: FORBIDDEN
+                    message: Account has not been verified
+                    timestamp: 2026-07-20T15:00:00Z
+                hostBanned:
+                  value:
+                    status: 403
+                    error: FORBIDDEN
+                    message: Host 203.0.113.7 is banned from accessing this account
+                    timestamp: 2026-07-20T15:00:00Z
         '404':
           $ref: '#/components/responses/ConversationNotFound'
         '422':
