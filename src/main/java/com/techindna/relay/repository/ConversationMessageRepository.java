@@ -2,7 +2,6 @@ package com.techindna.relay.repository;
 
 import com.techindna.relay.repository.model.JConversationMessage;
 import java.time.Instant;
-import java.util.List;
 import java.util.UUID;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -15,9 +14,6 @@ public interface ConversationMessageRepository extends JpaRepository<JConversati
 
     Page<JConversationMessage> findByConversationIdAndDeletedAtIsNull(
             UUID conversationId, Pageable pageable);
-
-    List<JConversationMessage> findByConversationIdAndDeletedAtIsNullOrderByCreatedAtAscIdAsc(
-            UUID conversationId);
 
     @Modifying
     @Query(

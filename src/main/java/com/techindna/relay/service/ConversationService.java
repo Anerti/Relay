@@ -28,10 +28,10 @@ import com.techindna.relay.validator.DataValidator;
 import jakarta.servlet.http.HttpServletRequest;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
+import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.data.domain.PageRequest;
@@ -48,6 +48,8 @@ public class ConversationService {
     private static final String CONVERSATION_NOT_FOUND = "Conversation not found";
     private static final String CONVERSATION_MESSAGE_NOT_FOUND = "Conversation message not found";
     private static final String USER_NOT_FOUND = "User not found";
+    private static final PageRequest RECENT_HISTORY =
+            PageRequest.of(0, 100, Sort.by(Sort.Direction.DESC, "createdAt", "id"));
 
     private final ConversationRepository conversationRepository;
     private final ConversationMessageRepository conversationMessageRepository;
@@ -287,22 +289,7 @@ public class ConversationService {
         assertAllowed(
                 caller, host, "This account is locked and cannot continue conversations.", request);
 
-        List<Turn> history =
-                new ArrayList<>(
-                        conversationMessageRepository
-                                .findByConversationIdAndDeletedAtIsNullOrderByCreatedAtAscIdAsc(
-                                        conversationId)
-                                .stream()
-                                .map(message ->
-                                        new Turn(
-                                                message.getIssuer() == MessageIssuer.AGENT
-                                                        ? Issuer.ASSISTANT
-                                                        : Issuer.USER,
-                                                message.getContent()))
-                                .toList());
-        history.add(new Turn(Issuer.USER, input.content()));
-
-        String reply = aiService.generateReply(history);
+        String reply = aiService.generateReply(getHistory(conversationId, input.content()));
 
         return transactionTemplate.execute(_ -> {
             JConversation conversation =
@@ -317,6 +304,24 @@ public class ConversationService {
                     request);
             return conversationMessageMapper.toDomain(answer);
         });
+    }
+
+    private List<Turn> getHistory(UUID conversationId, String prompt) {
+        return Stream.concat(
+                        conversationMessageRepository
+                                .findByConversationIdAndDeletedAtIsNull(
+                                        conversationId, RECENT_HISTORY)
+                                .getContent()
+                                .reversed()
+                                .stream()
+                                .map(message ->
+                                        new Turn(
+                                                message.getIssuer() == MessageIssuer.AGENT
+                                                        ? Issuer.ASSISTANT
+                                                        : Issuer.USER,
+                                                message.getContent())),
+                        Stream.of(new Turn(Issuer.USER, prompt)))
+                .toList();
     }
 
     private JConversationMessage saveExchange(

@@ -2990,8 +2990,8 @@ paths:
       summary: Continue an AI conversation
       description: >-
         Saves the caller's prompt (issuer human) in a conversation the caller owns,
-        generates the AI's reply (issuer agent) with an LLM using the conversation's
-        non-deleted conversation messages as context, saves it and returns only the reply. The
+        generates the AI's reply (issuer agent) with an LLM using the conversation's newest
+        100 non-deleted conversation messages as context, saves it and returns only the reply. The
         AI can call the tools of POST /mcp as the caller, like in POST /conversations.
         If the LLM fails, or hits the tool call limit, nothing is saved in the
         conversation, so the request can be retried as is, but the effects of the tool

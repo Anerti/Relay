@@ -3,8 +3,10 @@ package com.techindna.relay.controller.conversation;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -167,6 +169,47 @@ class ConversationContinueTest extends TestcontainersConfig {
                 .andExpect(
                         jsonPath("$.message")
                                 .value("Failed to generate a reply, please try again later"));
+
+        assertThat(conversationMessageRepository.count()).isZero();
+        assertThat(eventLogRepository.count()).isZero();
+    }
+
+    @Test
+    void onlyTheNewestHundredMessagesReachTheModel() throws Exception {
+        JUser caller = createUser("jdoe");
+        JConversation conversation = createConversation(caller);
+        addMessage(conversation, MessageIssuer.HUMAN, "oldest", null);
+        for (int i = 0; i < 100; i++) {
+            addMessage(conversation, MessageIssuer.HUMAN, "message " + i, null);
+        }
+
+        continueConversation(conversation.getId(), tokenFor(caller))
+                .andExpect(status().isCreated());
+
+        ArgumentCaptor<Prompt> prompts = ArgumentCaptor.forClass(Prompt.class);
+        verify(chatModel, times(2)).call(prompts.capture());
+        assertThat(prompts.getAllValues())
+                .flatExtracting(Prompt::getInstructions)
+                .extracting(Message::getText)
+                .contains("message 0", "message 99")
+                .doesNotContain("oldest");
+    }
+
+    @Test
+    void conversationDeletedDuringTheReplyIsNotFound() throws Exception {
+        JUser caller = createUser("jdoe");
+        JConversation conversation = createConversation(caller);
+        doAnswer(
+                        invocation -> {
+                            conversationRepository.deleteById(conversation.getId());
+                            return invocation.callRealMethod();
+                        })
+                .when(chatModel)
+                .call(any(Prompt.class));
+
+        continueConversation(conversation.getId(), tokenFor(caller))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.message").value("Conversation not found"));
 
         assertThat(conversationMessageRepository.count()).isZero();
         assertThat(eventLogRepository.count()).isZero();
