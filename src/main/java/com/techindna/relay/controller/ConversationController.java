@@ -1,8 +1,8 @@
 package com.techindna.relay.controller;
 
-import com.techindna.relay.dto.ConversationInput;
-import com.techindna.relay.dto.ConversationMessageInput;
-import com.techindna.relay.dto.PageResponse;
+import com.techindna.relay.controller.dto.ConversationInput;
+import com.techindna.relay.controller.dto.ConversationMessageInput;
+import com.techindna.relay.controller.dto.PageResponse;
 import com.techindna.relay.entity.Conversation;
 import com.techindna.relay.entity.ConversationMessage;
 import com.techindna.relay.service.ConversationService;
@@ -18,21 +18,21 @@ import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
+@RequestMapping("/conversations")
 @RequiredArgsConstructor
 public class ConversationController {
 
     private final ConversationService conversationService;
 
-    @GetMapping(
-            value = "/users/{userId}/conversations",
-            produces = MediaType.APPLICATION_JSON_VALUE)
+    @GetMapping(produces = MediaType.APPLICATION_JSON_VALUE)
     public PageResponse<Conversation> listConversations(
-            @PathVariable UUID userId,
+            @RequestParam(required = false) UUID userId,
             @RequestParam(required = false) String search,
             @RequestParam(defaultValue = "desc") String order,
             @RequestParam(defaultValue = "${app.pagination.default-page}") int page,
@@ -43,12 +43,10 @@ public class ConversationController {
                 userId, search, order, page, size, authentication, request);
     }
 
-    @GetMapping(
-            value = "/users/{userId}/conversations/{conversationId}",
-            produces = MediaType.APPLICATION_JSON_VALUE)
+    @GetMapping(value = "/{conversationId}", produces = MediaType.APPLICATION_JSON_VALUE)
     public PageResponse<ConversationMessage> listConversationMessages(
-            @PathVariable UUID userId,
             @PathVariable UUID conversationId,
+            @RequestParam(required = false) UUID userId,
             @RequestParam(defaultValue = "asc") String order,
             @RequestParam(defaultValue = "${app.pagination.default-page}") int page,
             @RequestParam(defaultValue = "${app.pagination.default-size}") int size,
@@ -59,7 +57,6 @@ public class ConversationController {
     }
 
     @PostMapping(
-            value = "/conversations",
             consumes = MediaType.APPLICATION_JSON_VALUE,
             produces = MediaType.APPLICATION_JSON_VALUE)
     @ResponseStatus(HttpStatus.CREATED)
@@ -71,7 +68,7 @@ public class ConversationController {
     }
 
     @PostMapping(
-            value = "/conversations/{conversationId}",
+            value = "/{conversationId}",
             consumes = MediaType.APPLICATION_JSON_VALUE,
             produces = MediaType.APPLICATION_JSON_VALUE)
     @ResponseStatus(HttpStatus.CREATED)
@@ -85,7 +82,7 @@ public class ConversationController {
     }
 
     @PatchMapping(
-            value = "/conversations/{conversationId}",
+            value = "/{conversationId}",
             consumes = MediaType.APPLICATION_JSON_VALUE,
             produces = MediaType.APPLICATION_JSON_VALUE)
     public Conversation renameConversation(
@@ -97,7 +94,7 @@ public class ConversationController {
                 conversationId, input, authentication, request);
     }
 
-    @DeleteMapping("/conversations/{conversationId}")
+    @DeleteMapping("/{conversationId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deleteConversation(
             @PathVariable UUID conversationId,
@@ -106,7 +103,7 @@ public class ConversationController {
         conversationService.deleteConversation(conversationId, authentication, request);
     }
 
-    @DeleteMapping("/conversations/{conversationId}/messages/{messageId}")
+    @DeleteMapping("/{conversationId}/messages/{messageId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deleteConversationMessage(
             @PathVariable UUID conversationId,

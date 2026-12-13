@@ -2458,26 +2458,20 @@ paths:
                 timestamp: 2026-07-20T15:00:00Z
 
   # ──────────────── Conversations (AI agent) ────────────────
-  /users/{userId}/conversations:
-    parameters:
-      - name: userId
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
+  /conversations:
     get:
       operationId: listConversations
-      summary: List the caller's AI conversations
+      summary: List AI conversations
       description: >-
-        Returns one page of the conversations the caller owns, sorted by creation date
+        Returns one page of the conversations owned by the account given in the `userId`
+        query parameter, or by the caller when `userId` is absent, sorted by creation date
         (ties broken by conversation ID), newest first by default, optionally only those
-        whose title contains `search`. A superuser may list the conversations of a guest
-        account or their own; a guest may list only their own. The search and the pagination
-        parameters are validated first, then the caller and the user are looked up (404
-        before the access check). A page holds
+        whose title contains `search`. Only a superuser may list another account's
+        conversations, and only a guest's; a guest may list only their own. The search and
+        the pagination parameters are validated first, then the caller and the user are
+        looked up (404 before the access check). A page holds
         the conversations themselves (id, title and timestamps), not their messages, which
-        GET /users/{userId}/conversations/{conversationId} returns. A token carrying no role,
+        GET /conversations/{conversationId} returns. A token carrying no role,
         or an unknown one, is 403.
         Listing records the caller's host and an INFO
         "[CONVERSATION]: Conversations read" event. Returns 404 when the caller's own
@@ -2491,6 +2485,15 @@ paths:
       security:
         - bearerAuth: []
       parameters:
+        - name: userId
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+          description: >-
+            Account whose conversations to list. Absent means the caller. Only a superuser may target
+            another account (a guest's).
         - name: search
           in: query
           required: false
@@ -2588,7 +2591,7 @@ paths:
                 timestamp: 2026-07-20T15:00:00Z
         '403':
           description: >-
-            A guest targeted another account, a superuser targeted another superuser, the token carries no role
+            A guest passed another account's `userId`, a superuser passed another superuser's, the token carries no role
             or an unknown one, the token is bound to a different IP than the request's, the caller's account is
             locked or unverified, or the caller's IP is banned for this account
           content:
@@ -2676,7 +2679,6 @@ paths:
                     message: "Search may only contain letters, digits, dot, @, underscore, hyphen, space, and éèê"
                     timestamp: 2026-07-20T15:00:00Z
 
-  /conversations:
     post:
       operationId: createConversation
       summary: Start an AI conversation
@@ -2862,14 +2864,8 @@ paths:
                 message: Failed to generate a reply, please try again later
                 timestamp: 2026-07-20T15:00:00Z
 
-  /users/{userId}/conversations/{conversationId}:
+  /conversations/{conversationId}:
     parameters:
-      - name: userId
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
       - name: conversationId
         in: path
         required: true
@@ -2881,13 +2877,14 @@ paths:
       summary: List the messages of a conversation
       description: >-
         Returns one page of the non-deleted conversation messages (human prompts and AI
-        replies) of a conversation the caller owns, sorted by creation date (ties broken
-        by conversation message ID), oldest first by default. A superuser may read a
-        conversation of a guest account or their own; a guest may read only their own. The
-        pagination parameters are validated first, then the caller and the user are looked
-        up (404 before the access check), then the conversation, which is 404 when it
-        belongs to another account than the path's, like a conversation that does not
-        exist. A token carrying no role, or an unknown one, is 403. Reading records the
+        replies) of a conversation owned by the account given in the `userId` query
+        parameter, or by the caller when `userId` is absent, sorted by creation date (ties
+        broken by conversation message ID), oldest first by default. Only a superuser may
+        read another account's conversation, and only a guest's; a guest may read only
+        their own. The pagination parameters are validated first, then the caller and the
+        user are looked up (404 before the access check), then the conversation, which is
+        404 when it belongs to another account than `userId`'s (the caller's when absent),
+        like a conversation that does not exist. A token carrying no role, or an unknown one, is 403. Reading records the
         caller's host and an INFO
         "[CONVERSATION]: Conversation {conversationId} read" event. Returns 404 when the
         caller's own account no longer exists. A locked caller account, an unverified
@@ -2900,6 +2897,15 @@ paths:
       security:
         - bearerAuth: []
       parameters:
+        - name: userId
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+          description: >-
+            Account that owns the conversation. Absent means the caller. Only a superuser may target
+            another account (a guest's).
         - name: order
           in: query
           required: false
@@ -3011,7 +3017,7 @@ paths:
                 timestamp: 2026-07-20T15:00:00Z
         '403':
           description: >-
-            A guest targeted another account, a superuser targeted another superuser, the token carries no role
+            A guest passed another account's `userId`, a superuser passed another superuser's, the token carries no role
             or an unknown one, the token is bound to a different IP than the request's, the caller's account is
             locked or unverified, or the caller's IP is banned for this account
           content:
@@ -3088,14 +3094,6 @@ paths:
                 message: Not acceptable.
                 timestamp: 2026-07-20T15:00:00Z
 
-  /conversations/{conversationId}:
-    parameters:
-      - name: conversationId
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
     post:
       operationId: continueConversation
       summary: Continue an AI conversation
@@ -3437,77 +3435,16 @@ paths:
         schema:
           type: string
           format: uuid
-    patch:
-      operationId: editConversationMessage
-      summary: Edit a prompt in a conversation
-      description: >-
-        Replaces the content of a human-issued conversation message in a conversation the
-        caller owns and sets updatedAt. AI replies are not regenerated. Returns 404 when
-        the conversation or conversation message does not exist, the conversation belongs to
-        another user, or the conversation message has been deleted. This endpoint requires
-        authentication.
-      tags: [Conversations]
-      security:
-        - bearerAuth: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/ConversationMessageInput'
-      responses:
-        '429':
-          $ref: '#/components/responses/TooManyRequests'
-        '200':
-          description: Conversation message edited
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ConversationMessage'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '404':
-          $ref: '#/components/responses/ConversationMessageNotFound'
-        '422':
-          description: Validation failure
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorBody'
-              examples:
-                blankContent:
-                  summary: Content missing or blank
-                  value:
-                    status: 422
-                    error: UNPROCESSABLE CONTENT
-                    message: content is required and cannot be blank
-                    timestamp: 2026-07-20T15:00:00Z
-                contentTooLong:
-                  summary: Content exceeds 4000 characters
-                  value:
-                    status: 422
-                    error: UNPROCESSABLE CONTENT
-                    message: content must not exceed 4000 characters
-                    timestamp: 2026-07-20T15:00:00Z
-                aiReply:
-                  summary: The conversation message is an AI reply (issuer agent)
-                  value:
-                    status: 422
-                    error: UNPROCESSABLE CONTENT
-                    message: AI replies cannot be edited
-                    timestamp: 2026-07-20T15:00:00Z
-
     delete:
       operationId: deleteConversationMessage
       summary: Delete a message from a conversation
       description: >-
         Soft-deletes a conversation message (human prompt or AI reply) in a conversation the
         caller owns: the row is kept with deletedAt set, and the conversation message is no
-        longer returned or sent to the LLM as context. Returns 404 under the same
-        conditions as PATCH. A successful deletion records an INFO event on the caller's host.
-        The AI agent and MCP clients can call it as the
+        longer returned or sent to the LLM as context. Returns 404 when the conversation or
+        conversation message does not exist, the conversation belongs to another user, or the
+        conversation message has already been deleted. A successful deletion records an INFO
+        event on the caller's host. The AI agent and MCP clients can call it as the
         deleteConversationMessage tool. This endpoint requires authentication.
       tags: [Conversations]
       security:

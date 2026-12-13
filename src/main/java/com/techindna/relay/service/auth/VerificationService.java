@@ -1,8 +1,8 @@
 package com.techindna.relay.service.auth;
 
 import com.techindna.relay.config.ClientDataConfig;
-import com.techindna.relay.dto.MessageBody;
-import com.techindna.relay.dto.VerifyRegistrationResponse;
+import com.techindna.relay.controller.dto.MessageBody;
+import com.techindna.relay.controller.dto.VerifyRegistrationResponse;
 import com.techindna.relay.entity.enums.EventLogSeverity;
 import com.techindna.relay.entity.enums.UserStatus;
 import com.techindna.relay.exception.http.ConflictException;

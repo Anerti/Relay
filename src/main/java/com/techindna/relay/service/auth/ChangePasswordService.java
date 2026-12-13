@@ -1,7 +1,7 @@
 package com.techindna.relay.service.auth;
 
-import com.techindna.relay.dto.ChangePasswordInput;
-import com.techindna.relay.dto.MessageBody;
+import com.techindna.relay.controller.dto.ChangePasswordInput;
+import com.techindna.relay.controller.dto.MessageBody;
 import com.techindna.relay.entity.enums.EventLogSeverity;
 import com.techindna.relay.exception.http.ForbiddenException;
 import com.techindna.relay.exception.http.UnauthorizedException;

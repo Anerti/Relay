@@ -1,6 +1,6 @@
 package com.techindna.relay.validator;
 
-import com.techindna.relay.dto.SendMessageInput;
+import com.techindna.relay.controller.dto.SendMessageInput;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 

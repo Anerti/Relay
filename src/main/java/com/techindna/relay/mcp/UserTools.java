@@ -10,8 +10,8 @@ import static com.techindna.relay.mcp.ToolSupport.call;
 import static com.techindna.relay.mcp.ToolSupport.caller;
 import static com.techindna.relay.mcp.ToolSupport.request;
 
-import com.techindna.relay.dto.PageResponse;
-import com.techindna.relay.dto.UpdateUserInput;
+import com.techindna.relay.controller.dto.PageResponse;
+import com.techindna.relay.controller.dto.UpdateUserInput;
 import com.techindna.relay.entity.User;
 import com.techindna.relay.entity.UserListItem;
 import com.techindna.relay.service.UserService;

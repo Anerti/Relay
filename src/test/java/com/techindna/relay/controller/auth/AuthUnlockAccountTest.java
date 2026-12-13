@@ -12,7 +12,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.techindna.relay.config.TestcontainersConfig;
-import com.techindna.relay.dto.UnlockAccountInput;
+import com.techindna.relay.controller.dto.UnlockAccountInput;
 import com.techindna.relay.entity.enums.EventLogSeverity;
 import com.techindna.relay.entity.enums.HostStatus;
 import com.techindna.relay.entity.enums.UserStatus;

@@ -1,9 +1,9 @@
 package com.techindna.relay.validator;
 
-import com.techindna.relay.dto.ChangeEmailInput;
-import com.techindna.relay.dto.ChangePasswordInput;
-import com.techindna.relay.dto.LoginInput;
-import com.techindna.relay.dto.RegisterInput;
+import com.techindna.relay.controller.dto.ChangeEmailInput;
+import com.techindna.relay.controller.dto.ChangePasswordInput;
+import com.techindna.relay.controller.dto.LoginInput;
+import com.techindna.relay.controller.dto.RegisterInput;
 import com.techindna.relay.exception.http.UnprocessableContentException;
 import com.techindna.relay.service.enums.VerificationFlow;
 import java.util.Locale;

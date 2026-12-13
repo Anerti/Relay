@@ -1,8 +1,8 @@
 package com.techindna.relay.service;
 
-import com.techindna.relay.dto.ConversationInput;
-import com.techindna.relay.dto.ConversationMessageInput;
-import com.techindna.relay.dto.PageResponse;
+import com.techindna.relay.controller.dto.ConversationInput;
+import com.techindna.relay.controller.dto.ConversationMessageInput;
+import com.techindna.relay.controller.dto.PageResponse;
 import com.techindna.relay.entity.Conversation;
 import com.techindna.relay.entity.ConversationMessage;
 import com.techindna.relay.entity.enums.EventLogSeverity;
@@ -18,7 +18,8 @@ import com.techindna.relay.repository.model.JHost;
 import com.techindna.relay.repository.model.JUser;
 import com.techindna.relay.security.RBACRules;
 import com.techindna.relay.service.ai.AiService;
-import com.techindna.relay.service.ai.Turn;
+import com.techindna.relay.service.dto.AuthorizedAccount;
+import com.techindna.relay.service.dto.Turn;
 import com.techindna.relay.service.enums.Issuer;
 import com.techindna.relay.service.event.HostEventService;
 import com.techindna.relay.service.mapper.ConversationMapper;
@@ -61,8 +62,6 @@ public class ConversationService {
     private final AiService aiService;
     private final HostEventService hostEventService;
     private final TransactionTemplate transactionTemplate;
-
-    private record AuthorizedAccount(JUser caller, JUser user) {}
 
     @Transactional(noRollbackFor = ForbiddenException.class)
     public PageResponse<Conversation> listConversations(
@@ -369,9 +368,11 @@ public class ConversationService {
                         .orElseThrow(() -> new NotFoundException(USER_NOT_FOUND));
 
         JUser user =
-                userRepository
-                        .findById(userId)
-                        .orElseThrow(() -> new NotFoundException(USER_NOT_FOUND));
+                userId == null
+                        ? caller
+                        : userRepository
+                                .findById(userId)
+                                .orElseThrow(() -> new NotFoundException(USER_NOT_FOUND));
 
         RBACRules.authorize(
                 RBACRules.roleOf(authentication), caller.getId(), user.getRole(), user.getId());

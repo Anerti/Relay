@@ -1,7 +1,7 @@
 package com.techindna.relay.service;
 
-import com.techindna.relay.dto.PageResponse;
-import com.techindna.relay.dto.UpdateUserInput;
+import com.techindna.relay.controller.dto.PageResponse;
+import com.techindna.relay.controller.dto.UpdateUserInput;
 import com.techindna.relay.entity.User;
 import com.techindna.relay.entity.UserListItem;
 import com.techindna.relay.entity.enums.EventLogSeverity;

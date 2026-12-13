@@ -1,7 +1,7 @@
 package com.techindna.relay.service;
 
-import com.techindna.relay.dto.PageResponse;
-import com.techindna.relay.dto.SendMessageInput;
+import com.techindna.relay.controller.dto.PageResponse;
+import com.techindna.relay.controller.dto.SendMessageInput;
 import com.techindna.relay.entity.Message;
 import com.techindna.relay.entity.enums.EventLogSeverity;
 import com.techindna.relay.exception.http.ForbiddenException;

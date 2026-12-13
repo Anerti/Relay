@@ -1,6 +1,6 @@
 package com.techindna.relay.validator;
 
-import com.techindna.relay.dto.UpdateHostInput;
+import com.techindna.relay.controller.dto.UpdateHostInput;
 import com.techindna.relay.entity.enums.HostStatus;
 import com.techindna.relay.exception.http.UnprocessableContentException;
 import org.springframework.stereotype.Component;

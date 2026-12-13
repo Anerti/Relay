@@ -1,4 +1,4 @@
-package com.techindna.relay.service.ai;
+package com.techindna.relay.service.dto;
 
 import com.techindna.relay.service.enums.Issuer;
 
