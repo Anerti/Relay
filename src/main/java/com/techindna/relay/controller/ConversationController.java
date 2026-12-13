@@ -70,6 +70,20 @@ public class ConversationController {
         return conversationService.createConversation(input, authentication, request);
     }
 
+    @PostMapping(
+            value = "/conversations/{conversationId}",
+            consumes = MediaType.APPLICATION_JSON_VALUE,
+            produces = MediaType.APPLICATION_JSON_VALUE)
+    @ResponseStatus(HttpStatus.CREATED)
+    public ConversationMessage continueConversation(
+            @PathVariable UUID conversationId,
+            @RequestBody ConversationMessageInput input,
+            Authentication authentication,
+            HttpServletRequest request) {
+        return conversationService.continueConversation(
+                conversationId, input, authentication, request);
+    }
+
     @PatchMapping(
             value = "/conversations/{conversationId}",
             consumes = MediaType.APPLICATION_JSON_VALUE,

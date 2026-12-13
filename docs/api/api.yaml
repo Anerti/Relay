@@ -164,7 +164,8 @@ paths:
         wrong one locks the account (403 accountLocked), bans the host it came from for that
         account, emails the account owner that it was locked, and keeps it locked until it is
         unlocked through POST /auth/unlock from another host. A correct password resets the
-        count.
+        count. The password may be the account's password or an unexpired temporary password
+        from POST /auth/forgot-password; both count against the same attempts.
       tags: [Auth]
       requestBody:
         required: true
@@ -396,7 +397,9 @@ paths:
         Changes the password of the account identified by the bearer token. The body is validated
         first: the new password follows the registration password rules, must match
         confirmNewPassword, and must differ from oldPassword. The caller's host is then recorded and
-        oldPassword is checked against the stored password; a wrong one is 401 and records a MEDIUM
+        oldPassword is checked against the stored password, or against the unexpired temporary
+        password from POST /auth/forgot-password, which a successful change discards; a wrong one
+        is 401 and records a MEDIUM
         "[PASSWORD]: Operation failed due to invalid credentials" event. A locked account, an unverified
         account, or a host banned for the account is 403 and records a MEDIUM
         "[PASSWORD]: Operation failed due to locked account", "... unverified account" or
@@ -878,6 +881,114 @@ paths:
                 status: 500
                 error: INTERNAL SERVER ERROR
                 message: Failed to send verification email
+                timestamp: 2026-07-20T15:00:00Z
+
+  /auth/forgot-password:
+    post:
+      operationId: forgotPassword
+      summary: Email a temporary password to an account that forgot its password
+      description: >-
+        Public recovery endpoint. Submit the email of an account to receive a temporary
+        password by email: a random 20-character string from a cryptographically secure
+        generator that meets the registration password rules. Only its Argon2 hash is stored,
+        and it expires after 30 minutes. The current password is not changed and keeps working,
+        so a request made by someone else cannot lock the owner out. A new request replaces the
+        previous temporary password. The user signs in with the temporary password through
+        POST /auth/login (and its emailed link), then sets a new password with
+        POST /auth/change-password, giving the temporary password as oldPassword; a successful
+        password change discards the temporary password. The body is validated first (422,
+        nothing recorded). An unknown email, an unverified account and a locked account answer
+        the same 202 as a successful request but send nothing and record nothing, so account
+        existence is not revealed; a locked account recovers through POST /auth/unlock. When
+        the account exists the caller's host is recorded, and a host banned for the account is
+        403 with a MEDIUM "[PASSWORD]: Temporary password request failed due to banned host"
+        event. Otherwise it records an INFO "[PASSWORD]: Temporary password requested" event
+        and emails the temporary password to the account's registered address with the client
+        IP and its GeoIP details (N/A when the lookup fails), the user agent and the time of the
+        request, saying that the current password still works if the user did not ask for it.
+        The send is synchronous; a mail failure discards the temporary password and the event,
+        answering 500.
+      tags: [Auth]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ForgotPasswordInput'
+      security: []
+      responses:
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '202':
+          description: >-
+            Request accepted. Also returned, with nothing sent, for an unknown, unverified or
+            locked account.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageBody'
+              example:
+                message: If an account uses this email, a temporary password has been sent to it
+        '400':
+          description: Request body is missing or malformed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+              example:
+                status: 400
+                error: BAD REQUEST
+                message: Request body is missing or malformed.
+                timestamp: 2026-07-20T15:00:00Z
+        '403':
+          description: The requesting host is banned from accessing the account
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+              example:
+                status: 403
+                error: FORBIDDEN
+                message: Host <ip> is banned from accessing this account
+                timestamp: 2026-07-20T15:00:00Z
+        '422':
+          description: Validation failure on the email field
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+              examples:
+                emailRequired:
+                  summary: Email missing or blank
+                  value:
+                    status: 422
+                    error: UNPROCESSABLE CONTENT
+                    message: email is required and cannot be blank
+                    timestamp: 2026-07-20T15:00:00Z
+                emailTooLong:
+                  summary: Email exceeds 100 characters
+                  value:
+                    status: 422
+                    error: UNPROCESSABLE CONTENT
+                    message: email must not exceed 100 characters
+                    timestamp: 2026-07-20T15:00:00Z
+                emailInvalid:
+                  summary: Email format invalid
+                  value:
+                    status: 422
+                    error: UNPROCESSABLE CONTENT
+                    message: Email <value> is not valid
+                    timestamp: 2026-07-20T15:00:00Z
+        '500':
+          description: Failed to send the temporary password email
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+              example:
+                status: 500
+                error: INTERNAL SERVER ERROR
+                message: Failed to send temporary password email
                 timestamp: 2026-07-20T15:00:00Z
 
   # ──────────────── MFA ────────────────
@@ -2990,13 +3101,23 @@ paths:
       summary: Continue an AI conversation
       description: >-
         Saves the caller's prompt (issuer human) in a conversation the caller owns,
-        generates the AI's reply (issuer agent) with an LLM using the conversation's
-        non-deleted conversation messages as context, saves it and returns only the reply. The
+        generates the AI's reply (issuer agent) with an LLM using the conversation's newest
+        100 non-deleted conversation messages as context, saves it and returns only the reply. The
         AI can call the tools of POST /mcp as the caller, like in POST /conversations.
         If the LLM fails, or hits the tool call limit, nothing is saved in the
         conversation, so the request can be retried as is, but the effects of the tool
-        calls already made are kept. Returns 404 when the conversation does not exist or
-        belongs to another user. This endpoint requires authentication.
+        calls already made are kept. Returns 404 when the caller's own account no longer
+        exists, or when the conversation does not exist or belongs to another user (a
+        superuser's guest included); 404s and validation failures record nothing. A locked
+        caller account, an unverified account, or a caller IP banned for this account is 403
+        before any LLM call and records the host plus a MEDIUM
+        "[CONVERSATION]: Operation failed due to locked account",
+        "[CONVERSATION]: Operation failed due to unverified account" or
+        "[CONVERSATION]: Operation failed due to banned host" event; inactive accounts can
+        still continue. Success records the caller's host and an INFO
+        "[CONVERSATION]: Prompt sent to conversation {conversationId}" event. There is no MCP
+        tool for it, so the agent cannot continue conversations itself. This endpoint
+        requires authentication.
       tags: [Conversations]
       security:
         - bearerAuth: []
@@ -3026,6 +3147,39 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: >-
+            The token is bound to a different IP than the request's, the caller's account is
+            locked or unverified, or the caller's IP is banned for this account
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+              examples:
+                ipMismatch:
+                  value:
+                    status: 403
+                    error: FORBIDDEN
+                    message: Cannot access this resource from the current IP address.
+                    timestamp: 2026-07-20T15:00:00Z
+                accountLocked:
+                  value:
+                    status: 403
+                    error: FORBIDDEN
+                    message: This account is locked and cannot continue conversations.
+                    timestamp: 2026-07-20T15:00:00Z
+                accountUnverified:
+                  value:
+                    status: 403
+                    error: FORBIDDEN
+                    message: Account has not been verified
+                    timestamp: 2026-07-20T15:00:00Z
+                hostBanned:
+                  value:
+                    status: 403
+                    error: FORBIDDEN
+                    message: Host 203.0.113.7 is banned from accessing this account
+                    timestamp: 2026-07-20T15:00:00Z
         '404':
           $ref: '#/components/responses/ConversationNotFound'
         '422':
@@ -4507,7 +4661,9 @@ components:
           type: string
           maxLength: 255
           writeOnly: true
-          description: Current password for authentication; length counts Unicode characters
+          description: >-
+            Current password, or the unexpired temporary password from
+            POST /auth/forgot-password; length counts Unicode characters
         newPassword:
           type: string
           minLength: 12
@@ -4556,6 +4712,21 @@ components:
           description: Email of the locked account to unlock
       example:
         email: lockeduser@example.com
+
+    # ── Forgot password input ──
+    ForgotPasswordInput:
+      type: object
+      required: [email]
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 100
+          description: >-
+            Email of the account that forgot its password; trimmed and lower-cased before
+            checks
+      example:
+        email: jdoe@example.com
 
     # ── Messages ──
     Message:

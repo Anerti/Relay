@@ -31,6 +31,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
+import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.data.domain.PageRequest;
@@ -47,6 +48,8 @@ public class ConversationService {
     private static final String CONVERSATION_NOT_FOUND = "Conversation not found";
     private static final String CONVERSATION_MESSAGE_NOT_FOUND = "Conversation message not found";
     private static final String USER_NOT_FOUND = "User not found";
+    private static final PageRequest RECENT_HISTORY =
+            PageRequest.of(0, 100, Sort.by(Sort.Direction.DESC, "createdAt", "id"));
 
     private final ConversationRepository conversationRepository;
     private final ConversationMessageRepository conversationMessageRepository;
@@ -266,6 +269,74 @@ public class ConversationService {
                 _ -> save(caller, host, title, input.content(), reply, request));
     }
 
+    public ConversationMessage continueConversation(
+            UUID conversationId,
+            ConversationMessageInput input,
+            Authentication authentication,
+            HttpServletRequest request) {
+        conversationValidator.validatePrompt(input);
+
+        JUser caller =
+                userRepository
+                        .findById(UUID.fromString(authentication.getName()))
+                        .orElseThrow(() -> new NotFoundException(USER_NOT_FOUND));
+
+        conversationRepository
+                .findByIdAndUserId(conversationId, caller.getId())
+                .orElseThrow(() -> new NotFoundException(CONVERSATION_NOT_FOUND));
+
+        JHost host = hostEventService.recordHost(caller, request);
+        assertAllowed(
+                caller, host, "This account is locked and cannot continue conversations.", request);
+
+        String reply = aiService.generateReply(getHistory(conversationId, input.content()));
+
+        return transactionTemplate.execute(_ -> {
+            JConversation conversation =
+                    conversationRepository
+                            .findByIdAndUserId(conversationId, caller.getId())
+                            .orElseThrow(() -> new NotFoundException(CONVERSATION_NOT_FOUND));
+            JConversationMessage answer = saveExchange(conversation, input.content(), reply);
+            hostEventService.logEvent(
+                    host,
+                    EventLogSeverity.INFO,
+                    "[CONVERSATION]: Prompt sent to conversation " + conversationId,
+                    request);
+            return conversationMessageMapper.toDomain(answer);
+        });
+    }
+
+    private List<Turn> getHistory(UUID conversationId, String prompt) {
+        return Stream.concat(
+                        conversationMessageRepository
+                                .findByConversationIdAndDeletedAtIsNull(
+                                        conversationId, RECENT_HISTORY)
+                                .getContent()
+                                .reversed()
+                                .stream()
+                                .map(message ->
+                                        new Turn(
+                                                message.getIssuer() == MessageIssuer.AGENT
+                                                        ? Issuer.ASSISTANT
+                                                        : Issuer.USER,
+                                                message.getContent())),
+                        Stream.of(new Turn(Issuer.USER, prompt)))
+                .toList();
+    }
+
+    private JConversationMessage saveExchange(
+            JConversation conversation, String prompt, String reply) {
+        conversationMessageRepository.saveAndFlush(
+                JConversationMessage.builder().conversation(conversation).content(prompt).build());
+
+        return conversationMessageRepository.saveAndFlush(
+                JConversationMessage.builder()
+                        .conversation(conversation)
+                        .issuer(MessageIssuer.AGENT)
+                        .content(reply)
+                        .build());
+    }
+
     private ConversationMessage save(
             JUser caller,
             JHost host,
@@ -277,16 +348,7 @@ public class ConversationService {
                 conversationRepository.saveAndFlush(
                         JConversation.builder().user(caller).title(title).build());
 
-        conversationMessageRepository.saveAndFlush(
-                JConversationMessage.builder().conversation(conversation).content(prompt).build());
-
-        JConversationMessage answer =
-                conversationMessageRepository.saveAndFlush(
-                        JConversationMessage.builder()
-                                .conversation(conversation)
-                                .issuer(MessageIssuer.AGENT)
-                                .content(reply)
-                                .build());
+        JConversationMessage answer = saveExchange(conversation, prompt, reply);
 
         hostEventService.logEvent(
                 host,
