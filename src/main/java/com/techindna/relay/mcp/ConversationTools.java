@@ -11,6 +11,7 @@ import static com.techindna.relay.mcp.ToolSupport.caller;
 import static com.techindna.relay.mcp.ToolSupport.request;
 import static com.techindna.relay.mcp.ToolSupport.uuidOf;
 
+import com.techindna.relay.dto.ConversationInput;
 import com.techindna.relay.dto.PageResponse;
 import com.techindna.relay.entity.Conversation;
 import com.techindna.relay.entity.ConversationMessage;
@@ -72,6 +73,21 @@ public class ConversationTools {
                                 order,
                                 paginationDefaults.pageOf(page),
                                 paginationDefaults.sizeOf(size),
+                                caller(),
+                                request()));
+    }
+
+    @Tool(description = "Rename one of the caller's own AI conversations.")
+    public Conversation renameConversation(
+            @ToolParam(description = "Id of the caller's conversation, from listConversations")
+                    String conversationId,
+            @ToolParam(description = "New title, at most 100 characters") String title) {
+        return call(() ->
+                conversationService
+                        .getObject()
+                        .renameConversation(
+                                uuidOf("conversationId", conversationId),
+                                new ConversationInput(title),
                                 caller(),
                                 request()));
     }

@@ -1,5 +1,6 @@
 package com.techindna.relay.validator;
 
+import com.techindna.relay.dto.ConversationInput;
 import com.techindna.relay.dto.ConversationMessageInput;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
@@ -14,5 +15,11 @@ public class ConversationValidator {
         dataValidator.checkNullData("content", input.content());
         dataValidator.checkStringLength("content", input.content(), 4000);
         dataValidator.checkValidText("content", input.content());
+    }
+
+    public void validateTitle(ConversationInput input) {
+        dataValidator.checkNullData("title", input.title());
+        dataValidator.checkStringLength("title", input.title(), 100);
+        dataValidator.checkValidText("title", input.title());
     }
 }
