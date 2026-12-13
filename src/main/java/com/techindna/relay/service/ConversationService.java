@@ -1,5 +1,6 @@
 package com.techindna.relay.service;
 
+import com.techindna.relay.dto.ConversationInput;
 import com.techindna.relay.dto.ConversationMessageInput;
 import com.techindna.relay.dto.PageResponse;
 import com.techindna.relay.entity.Conversation;
@@ -26,6 +27,7 @@ import com.techindna.relay.validator.ConversationValidator;
 import com.techindna.relay.validator.DataValidator;
 import jakarta.servlet.http.HttpServletRequest;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
@@ -148,6 +150,41 @@ public class ConversationService {
                 request);
 
         return messages;
+    }
+
+    @Transactional(noRollbackFor = ForbiddenException.class)
+    public Conversation renameConversation(
+            UUID conversationId,
+            ConversationInput input,
+            Authentication authentication,
+            HttpServletRequest request) {
+        conversationValidator.validateTitle(input);
+
+        JUser caller =
+                userRepository
+                        .findById(UUID.fromString(authentication.getName()))
+                        .orElseThrow(() -> new NotFoundException(USER_NOT_FOUND));
+
+        JHost host = hostEventService.recordHost(caller, request);
+        assertAllowed(
+                caller, host, "This account is locked and cannot rename conversations.", request);
+
+        JConversation conversation =
+                conversationRepository
+                        .findByIdAndUserId(conversationId, caller.getId())
+                        .orElseThrow(() -> new NotFoundException(CONVERSATION_NOT_FOUND));
+
+        conversation.setTitle(input.title());
+        conversation.setUpdatedAt(Instant.now().truncatedTo(ChronoUnit.MICROS));
+        conversationRepository.saveAndFlush(conversation);
+
+        hostEventService.logEvent(
+                host,
+                EventLogSeverity.INFO,
+                "[CONVERSATION]: Conversation " + conversationId + " renamed",
+                request);
+
+        return conversationMapper.toDomain(conversation);
     }
 
     @Transactional(noRollbackFor = ForbiddenException.class)

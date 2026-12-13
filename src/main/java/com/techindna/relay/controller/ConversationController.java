@@ -1,5 +1,6 @@
 package com.techindna.relay.controller;
 
+import com.techindna.relay.dto.ConversationInput;
 import com.techindna.relay.dto.ConversationMessageInput;
 import com.techindna.relay.dto.PageResponse;
 import com.techindna.relay.entity.Conversation;
@@ -13,6 +14,7 @@ import org.springframework.http.MediaType;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -66,6 +68,19 @@ public class ConversationController {
             Authentication authentication,
             HttpServletRequest request) {
         return conversationService.createConversation(input, authentication, request);
+    }
+
+    @PatchMapping(
+            value = "/conversations/{conversationId}",
+            consumes = MediaType.APPLICATION_JSON_VALUE,
+            produces = MediaType.APPLICATION_JSON_VALUE)
+    public Conversation renameConversation(
+            @PathVariable UUID conversationId,
+            @RequestBody ConversationInput input,
+            Authentication authentication,
+            HttpServletRequest request) {
+        return conversationService.renameConversation(
+                conversationId, input, authentication, request);
     }
 
     @DeleteMapping("/conversations/{conversationId}")

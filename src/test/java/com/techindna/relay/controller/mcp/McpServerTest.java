@@ -188,6 +188,7 @@ class McpServerTest extends TestcontainersConfig {
                                         "deleteMessage",
                                         "listConversations",
                                         "listConversationMessages",
+                                        "renameConversation",
                                         "deleteConversation",
                                         "deleteConversationMessage")));
     }
@@ -555,6 +556,39 @@ class McpServerTest extends TestcontainersConfig {
                 Map.of("conversationId", conversation.getId().toString()),
                 caller,
                 "Conversation not found");
+    }
+
+    @Test
+    void renameConversationSetsTheTitle() throws Exception {
+        JUser caller = createUser("jdoe", UserRole.GUEST);
+        JConversation conversation =
+                conversationRepository.saveAndFlush(
+                        JConversation.builder().user(caller).title("Three days in Lisbon").build());
+
+        JsonNode renamed =
+                callTool(
+                        "renameConversation",
+                        Map.of(
+                                "conversationId",
+                                conversation.getId().toString(),
+                                "title",
+                                "Lisbon in spring"),
+                        caller);
+
+        assertThat(renamed.get("title").asString()).isEqualTo("Lisbon in spring");
+        assertThat(conversationRepository.findById(conversation.getId()).orElseThrow().getTitle())
+                .isEqualTo("Lisbon in spring");
+    }
+
+    @Test
+    void renameConversationRejectsABlankTitle() throws Exception {
+        JUser caller = createUser("jdoe", UserRole.GUEST);
+
+        assertToolError(
+                "renameConversation",
+                Map.of("conversationId", UUID.randomUUID().toString(), "title", " "),
+                caller,
+                "title is required and cannot be blank");
     }
 
     @Test

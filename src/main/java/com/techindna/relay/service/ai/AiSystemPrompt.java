@@ -34,6 +34,7 @@ final class AiSystemPrompt {
                     - deleteMessage: delete a message the user sent.
                     - updateUser: change the username, first name or last name.
                     - updateHostStatus: ban a host or authorize it again.
+                    - renameConversation: change the title of one of the user's conversations with you.
                     - deleteConversation: permanently delete one of the user's conversations with you.
                     - deleteConversationMessage: delete one message, prompt or reply, of one of the user's conversations with you.
                     Use a write tool only when the user asked for that action, once per request, and say what you did.
