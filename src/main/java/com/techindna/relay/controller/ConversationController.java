@@ -40,13 +40,7 @@ public class ConversationController {
             Authentication authentication,
             HttpServletRequest request) {
         return conversationService.listConversations(
-                userId == null ? UUID.fromString(authentication.getName()) : userId,
-                search,
-                order,
-                page,
-                size,
-                authentication,
-                request);
+                userId, search, order, page, size, authentication, request);
     }
 
     @GetMapping(value = "/{conversationId}", produces = MediaType.APPLICATION_JSON_VALUE)
@@ -59,13 +53,7 @@ public class ConversationController {
             Authentication authentication,
             HttpServletRequest request) {
         return conversationService.listConversationMessages(
-                userId == null ? UUID.fromString(authentication.getName()) : userId,
-                conversationId,
-                order,
-                page,
-                size,
-                authentication,
-                request);
+                userId, conversationId, order, page, size, authentication, request);
     }
 
     @PostMapping(

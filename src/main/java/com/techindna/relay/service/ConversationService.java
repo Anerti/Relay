@@ -368,9 +368,11 @@ public class ConversationService {
                         .orElseThrow(() -> new NotFoundException(USER_NOT_FOUND));
 
         JUser user =
-                userRepository
-                        .findById(userId)
-                        .orElseThrow(() -> new NotFoundException(USER_NOT_FOUND));
+                userId == null
+                        ? caller
+                        : userRepository
+                                .findById(userId)
+                                .orElseThrow(() -> new NotFoundException(USER_NOT_FOUND));
 
         RBACRules.authorize(
                 RBACRules.roleOf(authentication), caller.getId(), user.getRole(), user.getId());
