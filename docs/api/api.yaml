@@ -2391,9 +2391,29 @@ paths:
       description: >-
         Generates a reply to a direct message the caller received, using an LLM with the
         messages exchanged with its sender as context, and sends it on the caller's behalf:
-        senderId is the caller, replyTo is messageId and issuer is agent. Returns 404
-        when the message does not exist, was not received by the caller, has been deleted,
-        or its sender's account no longer exists. This endpoint requires authentication.
+        senderId is the caller, replyTo is messageId and issuer is agent. Only a message
+        received by the caller is answered: the message must exist, not be deleted, and its
+        sender's account must still exist, so a message the caller sent (to themselves included),
+        another account's message or a deleted message is 404 as if it did not exist. The context
+        is the newest 100 non-deleted messages exchanged between the caller and that sender,
+        oldest first: the caller's own messages become assistant turns and the other
+        person's user turns, whatever their issuer, so earlier AI replies never pass as
+        the model's own, and when more messages than the app's history size exist, the
+        older ones are first summarized by the same compaction as the conversation
+        endpoints. No account data (email, IP, names, ids) or messages from other
+        conversations are sent to the model, the reply sends no tools, and the generated
+        text is untrusted: render it as text, never as HTML or auto-loading markdown, and
+        label it as AI-generated. The caller's host is recorded before the LLM call, then
+        the reply and an INFO "[MESSAGE]: AI reply sent to {senderId}" event are saved in
+        one transaction. Returns 404 when the message does not exist, was not received by
+        the caller, has been deleted, its sender's account no longer exists, or the
+        caller's own account no longer exists. A locked caller account, or a caller IP
+        banned for this account, is 403 and records the host plus a MEDIUM
+        "[MESSAGE]: Send failed due to locked account" or
+        "[MESSAGE]: Send failed due to banned host" event; inactive accounts can still
+        reply. A failed LLM call is 500 "Failed to generate a reply, please try again
+        later" and saves no message or event (the host recorded before the call stays).
+        This endpoint requires authentication.
       tags: [Messages]
       security:
         - bearerAuth: []
@@ -2423,6 +2443,17 @@ paths:
                 issuer: agent
                 createdAt: 2026-07-20T15:01:00Z
                 updatedAt: null
+        '400':
+          description: messageId is not a valid UUID; nothing is recorded
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+              example:
+                status: 400
+                error: BAD REQUEST
+                message: 'Invalid parameter: messageId'
+                timestamp: 2026-07-20T15:00:00Z
         '401':
           description: Missing or invalid authentication token
           content:
@@ -2434,19 +2465,72 @@ paths:
                 error: UNAUTHORIZED
                 message: Authentication required.
                 timestamp: 2026-07-20T15:00:00Z
+        '403':
+          description: >-
+            The token is bound to a different IP than the request's, the caller's account is
+            locked, or the caller's IP is banned for this account; nothing is saved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+              examples:
+                ipMismatch:
+                  value:
+                    status: 403
+                    error: FORBIDDEN
+                    message: Cannot access this resource from the current IP address.
+                    timestamp: 2026-07-20T15:00:00Z
+                accountLocked:
+                  value:
+                    status: 403
+                    error: FORBIDDEN
+                    message: This account is locked and cannot send messages.
+                    timestamp: 2026-07-20T15:00:00Z
+                hostBanned:
+                  value:
+                    status: 403
+                    error: FORBIDDEN
+                    message: Host 203.0.113.7 is banned from accessing this account
+                    timestamp: 2026-07-20T15:00:00Z
         '404':
-          description: Message not found, not received by the caller, deleted, or its sender no longer exists
+          description: >-
+            The message does not exist, was not received by the caller, has been deleted, its
+            sender's account no longer exists, or the caller's own account no longer exists; nothing
+            is recorded (a host recorded before the LLM call stays when the message, its sender or
+            the caller disappears during generation)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+              examples:
+                messageNotFound:
+                  value:
+                    status: 404
+                    error: NOT FOUND
+                    message: Message not found
+                    timestamp: 2026-07-20T15:00:00Z
+                userNotFound:
+                  value:
+                    status: 404
+                    error: NOT FOUND
+                    message: User not found
+                    timestamp: 2026-07-20T15:00:00Z
+        '406':
+          description: >-
+            Accept header excludes application/json; nothing is recorded and no reply is generated
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorBody'
               example:
-                status: 404
-                error: NOT FOUND
-                message: Message not found
+                status: 406
+                error: NOT ACCEPTABLE
+                message: Not acceptable.
                 timestamp: 2026-07-20T15:00:00Z
         '500':
-          description: The LLM failed to generate a reply, or another unexpected server error
+          description: >-
+            The LLM failed to generate a reply, or another unexpected server error. A failed reply
+            saves no message or event; the caller's host recorded before the call stays.
           content:
             application/json:
               schema:
@@ -4170,7 +4254,7 @@ paths:
         Cursor or Hermes. The body is one JSON-RPC 2.0 message (initialize, tools/list,
         tools/call, ping, ...), and the Accept header must list both application/json and
         text/event-stream. The tools are named after the operationIds of the implemented
-        operations, except createConversation, deleteUser and the Auth and MFA operations:
+        operations, except createConversation, aiReplyToMessage, deleteUser and the Auth and MFA operations:
         listUsers, getUser, updateUser, listHosts, updateHostStatus, listEventLogs,
         getEventLog, listMessages, sendMessage, deleteMessage, listConversations,
         listConversationMessages, deleteConversation and deleteConversationMessage. Each

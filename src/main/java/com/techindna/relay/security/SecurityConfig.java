@@ -83,6 +83,8 @@ public class SecurityConfig {
                                 .authenticated()
                                 .requestMatchers(HttpMethod.POST, "/messages/users/*")
                                 .authenticated()
+                                .requestMatchers(HttpMethod.POST, "/messages/*/ai-reply")
+                                .authenticated()
                                 .requestMatchers(HttpMethod.DELETE, "/messages/*")
                                 .authenticated()
                                 .requestMatchers(HttpMethod.POST, "/conversations")

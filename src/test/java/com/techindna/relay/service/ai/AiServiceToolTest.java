@@ -1,5 +1,6 @@
 package com.techindna.relay.service.ai;
 
+import static com.techindna.relay.service.ai.AiSystemPrompt.DIRECT_REPLY_PROMPT;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.verify;
 
@@ -9,6 +10,7 @@ import com.techindna.relay.service.enums.Issuer;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.springframework.ai.chat.messages.MessageType;
 import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.ai.model.tool.ToolCallingChatOptions;
@@ -52,6 +54,18 @@ class AiServiceToolTest extends TestcontainersConfig {
         aiService.generateDirectReply(List.of(new Turn(Issuer.USER, "Are you free on Friday?")));
 
         assertThat(attachedTools()).isEmpty();
+    }
+
+    @Test
+    void directReplyUsesTheDirectReplyPrompt() {
+        aiService.generateDirectReply(List.of(new Turn(Issuer.USER, "Are you free on Friday?")));
+
+        ArgumentCaptor<Prompt> prompt = ArgumentCaptor.forClass(Prompt.class);
+        verify(chatModel).call(prompt.capture());
+        assertThat(prompt.getValue().getInstructions().getFirst().getMessageType())
+                .isEqualTo(MessageType.SYSTEM);
+        assertThat(prompt.getValue().getInstructions().getFirst().getText())
+                .isEqualTo(DIRECT_REPLY_PROMPT);
     }
 
     @Test
