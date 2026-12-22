@@ -29,6 +29,7 @@ public interface MessageRepository extends JpaRepository<JMessage, UUID> {
             WHERE m.id = :messageId
               AND m.receiver.id = :receiverId
               AND m.senderId IS NOT NULL
+              AND m.senderId <> :receiverId
               AND m.deletedAt IS NULL
             """)
     Optional<JMessage> findReceivedMessage(

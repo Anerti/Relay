@@ -31,8 +31,10 @@ import com.techindna.relay.repository.model.JUser;
 import com.techindna.relay.security.jwt.JwtTokenProvider;
 import java.net.InetAddress;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import org.assertj.core.groups.Tuple;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -40,6 +42,8 @@ import org.springframework.ai.chat.messages.Message;
 import org.springframework.ai.chat.messages.MessageType;
 import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.chat.prompt.Prompt;
+import org.springframework.ai.model.tool.ToolCallingChatOptions;
+import org.springframework.ai.tool.ToolCallback;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -171,6 +175,45 @@ class MessageAiReplyTest extends TestcontainersConfig {
     }
 
     @Test
+    void compactsOlderMessagesAsAUserTurnWithoutTools() throws Exception {
+        JUser caller = createUser("jdoe", UserRole.GUEST);
+        JUser sender = createUser("alice", UserRole.GUEST);
+        for (int i = 0; i < 25; i++) {
+            createMessage(
+                    i % 2 == 0 ? sender : caller, i % 2 == 0 ? caller : sender, "message " + i);
+        }
+        JMessage target = createMessage(sender, caller, "Are you free on Friday?");
+
+        aiReply(target.getId().toString(), tokenFor(caller)).andExpect(status().isCreated());
+
+        ArgumentCaptor<Prompt> prompts = ArgumentCaptor.forClass(Prompt.class);
+        verify(chatModel, times(2)).call(prompts.capture());
+        Prompt summaryPrompt = prompts.getAllValues().get(0);
+        Prompt replyPrompt = prompts.getAllValues().get(1);
+        assertThat(toolCallbacksOf(summaryPrompt)).isEmpty();
+        assertThat(toolCallbacksOf(replyPrompt)).isEmpty();
+        assertThat(replyPrompt.getInstructions().getFirst().getText())
+                .startsWith("You write the next reply in a direct conversation on Relay");
+
+        List<Message> sent =
+                replyPrompt.getInstructions().stream()
+                        .filter(message -> message.getMessageType() != MessageType.SYSTEM)
+                        .toList();
+        assertThat(sent.getFirst().getMessageType()).isEqualTo(MessageType.USER);
+        assertThat(sent.getFirst().getText()).startsWith("Summary of our earlier conversation:\n");
+
+        List<Tuple> recent = new ArrayList<>();
+        for (int i = 6; i < 25; i++) {
+            recent.add(
+                    tuple(i % 2 == 0 ? MessageType.USER : MessageType.ASSISTANT, "message " + i));
+        }
+        recent.add(tuple(MessageType.USER, "Are you free on Friday?"));
+        assertThat(sent.subList(1, sent.size()))
+                .extracting(Message::getMessageType, Message::getText)
+                .containsExactlyElementsOf(recent);
+    }
+
+    @Test
     void replyIsLogged() throws Exception {
         JUser caller = createUser("jdoe", UserRole.GUEST);
         JUser sender = createUser("alice", UserRole.GUEST);
@@ -211,6 +254,15 @@ class MessageAiReplyTest extends TestcontainersConfig {
         JUser caller = createUser("jdoe", UserRole.GUEST);
         JUser sender = createUser("alice", UserRole.GUEST);
         JMessage message = createMessage(caller, sender, "Hi Alice");
+
+        assertMessageNotFound(message.getId().toString(), tokenFor(caller));
+        assertThat(messageRepository.count()).isOne();
+    }
+
+    @Test
+    void selfAddressedMessageIsNotFound() throws Exception {
+        JUser caller = createUser("jdoe", UserRole.GUEST);
+        JMessage message = createMessage(caller, caller, "Note to self");
 
         assertMessageNotFound(message.getId().toString(), tokenFor(caller));
         assertThat(messageRepository.count()).isOne();
@@ -414,6 +466,50 @@ class MessageAiReplyTest extends TestcontainersConfig {
     }
 
     @Test
+    void senderDeletedDuringTheReplyIsNotFound() throws Exception {
+        JUser caller = createUser("jdoe", UserRole.GUEST);
+        JUser sender = createUser("alice", UserRole.GUEST);
+        JMessage target = createMessage(sender, caller, "Are you free on Friday?");
+        doAnswer(
+                        invocation -> {
+                            userRepository.delete(sender);
+                            return invocation.callRealMethod();
+                        })
+                .when(chatModel)
+                .call(any(Prompt.class));
+
+        aiReply(target.getId().toString(), tokenFor(caller))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.message").value("Message not found"));
+
+        assertThat(messageRepository.count()).isOne();
+        assertThat(hostRepository.count()).isOne();
+        assertThat(eventLogRepository.count()).isZero();
+    }
+
+    @Test
+    void callerDeletedDuringTheReplyIsNotFound() throws Exception {
+        JUser caller = createUser("jdoe", UserRole.GUEST);
+        JUser sender = createUser("alice", UserRole.GUEST);
+        JMessage target = createMessage(sender, caller, "Are you free on Friday?");
+        doAnswer(
+                        invocation -> {
+                            userRepository.delete(caller);
+                            return invocation.callRealMethod();
+                        })
+                .when(chatModel)
+                .call(any(Prompt.class));
+
+        aiReply(target.getId().toString(), tokenFor(caller))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.message").value("Message not found"));
+
+        assertThat(messageRepository.count()).isOne();
+        assertThat(hostRepository.count()).isOne();
+        assertThat(eventLogRepository.count()).isZero();
+    }
+
+    @Test
     void acceptWithoutJsonIsNotAcceptableAndRecordsNothing() throws Exception {
         JUser caller = createUser("jdoe", UserRole.GUEST);
         JUser sender = createUser("alice", UserRole.GUEST);
@@ -478,6 +574,12 @@ class MessageAiReplyTest extends TestcontainersConfig {
 
         assertNothingRecorded();
         assertThat(messageRepository.count()).isOne();
+    }
+
+    private List<ToolCallback> toolCallbacksOf(Prompt prompt) {
+        List<ToolCallback> tools =
+                ((ToolCallingChatOptions) prompt.getOptions()).getToolCallbacks();
+        return tools == null ? List.of() : tools;
     }
 
     private void assertMessageNotFound(String messageId, String token) throws Exception {

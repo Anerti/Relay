@@ -2393,9 +2393,9 @@ paths:
         messages exchanged with its sender as context, and sends it on the caller's behalf:
         senderId is the caller, replyTo is messageId and issuer is agent. Only a message
         received by the caller is answered: the message must exist, not be deleted, and its
-        sender's account must still exist, so a message the caller sent, another account's
-        message or a deleted message is 404 as if it did not exist. The context is the
-        newest 100 non-deleted messages exchanged between the caller and that sender,
+        sender's account must still exist, so a message the caller sent (to themselves included),
+        another account's message or a deleted message is 404 as if it did not exist. The context
+        is the newest 100 non-deleted messages exchanged between the caller and that sender,
         oldest first: the caller's own messages become assistant turns and the other
         person's user turns, whatever their issuer, so earlier AI replies never pass as
         the model's own, and when more messages than the app's history size exist, the
@@ -2496,7 +2496,8 @@ paths:
           description: >-
             The message does not exist, was not received by the caller, has been deleted, its
             sender's account no longer exists, or the caller's own account no longer exists; nothing
-            is recorded
+            is recorded (a host recorded before the LLM call stays when the message, its sender or
+            the caller disappears during generation)
           content:
             application/json:
               schema:
