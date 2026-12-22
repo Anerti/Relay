@@ -53,6 +53,17 @@ public class MessageController {
         return messageService.sendMessage(userId, input, authentication, request);
     }
 
+    @PostMapping(
+            value = "/messages/{messageId}/ai-reply",
+            produces = MediaType.APPLICATION_JSON_VALUE)
+    @ResponseStatus(HttpStatus.CREATED)
+    public Message aiReply(
+            @PathVariable UUID messageId,
+            Authentication authentication,
+            HttpServletRequest request) {
+        return messageService.aiReply(messageId, authentication, request);
+    }
+
     @DeleteMapping("/messages/{messageId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deleteMessage(

@@ -23,6 +23,17 @@ public interface MessageRepository extends JpaRepository<JMessage, UUID> {
     Page<JMessage> findConversation(
             @Param("callerId") UUID callerId, @Param("userId") UUID userId, Pageable pageable);
 
+    @Query(
+            """
+            SELECT m FROM JMessage m
+            WHERE m.id = :messageId
+              AND m.receiver.id = :receiverId
+              AND m.senderId IS NOT NULL
+              AND m.deletedAt IS NULL
+            """)
+    Optional<JMessage> findReceivedMessage(
+            @Param("messageId") UUID messageId, @Param("receiverId") UUID receiverId);
+
     Optional<JMessage> findByIdAndSenderIdAndDeletedAtIsNull(UUID id, UUID senderId);
 
     @Modifying

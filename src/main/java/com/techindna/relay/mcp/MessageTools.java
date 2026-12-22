@@ -17,13 +17,14 @@ import com.techindna.relay.service.MessageService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.ai.tool.annotation.Tool;
 import org.springframework.ai.tool.annotation.ToolParam;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Component;
 
 @Component
 @RequiredArgsConstructor
 public class MessageTools {
 
-    private final MessageService messageService;
+    private final ObjectProvider<MessageService> messageService;
     private final PaginationDefaults paginationDefaults;
 
     @Tool(
@@ -38,14 +39,16 @@ public class MessageTools {
             @ToolParam(required = false, description = PAGE) Integer page,
             @ToolParam(required = false, description = SIZE) Integer size) {
         return call(() ->
-                messageService.listMessages(
-                        accountOf("callerId", callerId),
-                        uuidOf("userId", userId),
-                        order,
-                        paginationDefaults.pageOf(page),
-                        paginationDefaults.sizeOf(size),
-                        caller(),
-                        request()));
+                messageService
+                        .getObject()
+                        .listMessages(
+                                accountOf("callerId", callerId),
+                                uuidOf("userId", userId),
+                                order,
+                                paginationDefaults.pageOf(page),
+                                paginationDefaults.sizeOf(size),
+                                caller(),
+                                request()));
     }
 
     @Tool(description = "Send a direct message from the caller to another user.")
@@ -54,11 +57,13 @@ public class MessageTools {
             @ToolParam(description = "Text of the message, at most 4000 characters")
                     String content) {
         return call(() ->
-                messageService.sendMessage(
-                        uuidOf("userId", userId),
-                        new SendMessageInput(content),
-                        caller(),
-                        request()));
+                messageService
+                        .getObject()
+                        .sendMessage(
+                                uuidOf("userId", userId),
+                                new SendMessageInput(content),
+                                caller(),
+                                request()));
     }
 
     @Tool(description = "Delete a direct message the caller sent.")
@@ -66,7 +71,9 @@ public class MessageTools {
             @ToolParam(description = "Id of the message the caller sent, from listMessages")
                     String messageId) {
         return call(() -> {
-            messageService.deleteMessage(uuidOf("messageId", messageId), caller(), request());
+            messageService
+                    .getObject()
+                    .deleteMessage(uuidOf("messageId", messageId), caller(), request());
             return "Message deleted";
         });
     }
